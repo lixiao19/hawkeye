@@ -3,5 +3,6 @@ build/
 
 *.pyc
 *.txt
+*.tr
 
 simulation/.lock-waf_linux2_build
