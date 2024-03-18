@@ -26,6 +26,55 @@ class SwitchNode : public Node{
 	uint64_t m_lastPktTs[pCnt]; // ns
 	double m_u[pCnt];
 
+
+	// RDMA NPA
+	static const uint32_t flowHashSeed = 0x233;	// Seed for flow hash
+	static const uint32_t flowEntryNum = (1 << 12) - 1;	// Number of flowTelemetryData entries
+	static const uint32_t epoch = 1000000;	// 1s
+	static const uint32_t epochNum = 15;	//
+	static const uint32_t egressThreshold = 3 * 1024;	// signal threshold??
+	static const uint32_t rateThreshold = 1024 * 1024 * 1024;	// rate threshold??	8Gbps
+	static const uint32_t pausedPacketThreshold = 20;	// pfc paused packet threshold
+
+	struct FiveTuple{
+		uint32_t srcIp;
+		uint32_t dstIp;
+		uint16_t srcPort;
+		uint16_t dstPort;
+		uint8_t protocol;
+		bool operator==(const FiveTuple &other) const{
+			return srcIp == other.srcIp
+				&& dstIp == other.dstIp 
+				&& srcPort == other.srcPort 
+				&& dstPort == other.dstPort 
+				&& protocol == other.protocol;
+		}
+	};
+	struct FlowTelemetryData{
+		uint8_t ingressPort : 4;   // 4-bit ingress port ??
+		uint8_t priority : 4;      // 4-bit priority
+		uint16_t minSeq;           // 16-bit min_seq
+		uint16_t maxSeq;           // 16-bit max_seq
+		uint32_t packetNum;		// 32-bit packet_num
+		uint32_t totalVolume;		// 32-bit total_volume
+		uint32_t enqQdepth;		// 32-bit enq_q_depth
+		uint32_t pfcPausedPacketNum;	// 32-bit pfc_paused_packet_num
+		FiveTuple flowTuple;			// 5-tuple
+
+		uint64_t lastTimeStep;		// last timestep
+	};
+	struct PortTelemetryData{
+		uint32_t congestionContribute;	// 32-bit congestion_contribute
+		uint8_t epochID : 7;	// 32-bit epoch_id
+		uint8_t pfcOff : 1;	// 1-bit pfc_off
+
+		uint32_t lastTimeStep;		// last timestep >> 5
+	};
+	FlowTelemetryData m_flowTelemetryData[pCnt][epochNum][flowEntryNum]; // flow telemetry data
+	PortTelemetryData m_portTelemetryData[pCnt][epochNum][pCnt]; // port telemetry data
+	// uint64_t m_epochStart[pCnt][epochNum]; // epoch start time
+	uint32_t m_portToPortBytes[pCnt][pCnt]; // bytes from port to port
+
 protected:
 	bool m_ecnEnabled;
 	uint32_t m_ccMode;
@@ -39,6 +88,11 @@ private:
 	static uint32_t EcmpHash(const uint8_t* key, size_t len, uint32_t seed);
 	void CheckAndSendPfc(uint32_t inDev, uint32_t qIndex);
 	void CheckAndSendResume(uint32_t inDev, uint32_t qIndex);
+	// RDMA NPA
+	static uint32_t FiveTupleHash(const FiveTuple &fiveTuple);
+	static uint32_t GetEpochIdx();
+	void CheckAndSendSignal(uint32_t outDev, uint32_t qIndex);
+
 public:
 	Ptr<SwitchMmu> m_mmu;
 

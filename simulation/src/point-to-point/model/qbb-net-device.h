@@ -127,6 +127,19 @@ public:
 
 	void SendPfc(uint32_t qIndex, uint32_t type); // type: 0 = pause, 1 = resume
 
+  // RDMA NPA
+  struct PortTelemetryData{
+		uint32_t congestionContribute;	// 32-bit congestion_contribute
+		uint8_t epochID : 7;	// 32-bit epoch_id
+		uint8_t pfcOff : 1;	// 1-bit pfc_off
+
+		uint32_t lastTimeStep;		// last timestep >> 5
+	};
+  bool GetEgressPaused(uint32_t qIndex);
+  void SendSignal(uint32_t qIndex, uint32_t rate, uint32_t epoch, uint32_t congestionPort, bool pfcOff);
+  void SendPolling(uint32_t qIndex, PortTelemetryData* data, uint32_t pCnt);
+
+
 	TracedCallback<Ptr<const Packet>, uint32_t> m_traceEnqueue;
 	TracedCallback<Ptr<const Packet>, uint32_t> m_traceDequeue;
 	TracedCallback<Ptr<const Packet>, uint32_t> m_traceDrop;

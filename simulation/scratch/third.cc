@@ -529,7 +529,7 @@ int main(int argc, char *argv[])
 			}
 			else if (key.compare("CC_MODE") == 0){
 				conf >> cc_mode;
-				std::cout << "CC_MODE\t\t" << cc_mode << '\n';
+				std::cout << "CC_MODE\t\t\t\t" << cc_mode << '\n';
 			}else if (key.compare("RATE_DECREASE_INTERVAL") == 0){
 				double v;
 				conf >> v;
@@ -537,10 +537,10 @@ int main(int argc, char *argv[])
 				std::cout << "RATE_DECREASE_INTERVAL\t\t" << rate_decrease_interval << "\n";
 			}else if (key.compare("MIN_RATE") == 0){
 				conf >> min_rate;
-				std::cout << "MIN_RATE\t\t" << min_rate << "\n";
+				std::cout << "MIN_RATE\t\t\t" << min_rate << "\n";
 			}else if (key.compare("FCT_OUTPUT_FILE") == 0){
 				conf >> fct_output_file;
-				std::cout << "FCT_OUTPUT_FILE\t\t" << fct_output_file << '\n';
+				std::cout << "FCT_OUTPUT_FILE\t\t\t" << fct_output_file << '\n';
 			}else if (key.compare("HAS_WIN") == 0){
 				conf >> has_win;
 				std::cout << "HAS_WIN\t\t" << has_win << "\n";
@@ -576,10 +576,10 @@ int main(int argc, char *argv[])
 				std::cout << "ACK_HIGH_PRIO\t\t" << ack_high_prio << '\n';
 			}else if (key.compare("DCTCP_RATE_AI") == 0){
 				conf >> dctcp_rate_ai;
-				std::cout << "DCTCP_RATE_AI\t\t\t\t" << dctcp_rate_ai << "\n";
+				std::cout << "DCTCP_RATE_AI\t\t\t" << dctcp_rate_ai << "\n";
 			}else if (key.compare("PFC_OUTPUT_FILE") == 0){
 				conf >> pfc_output_file;
-				std::cout << "PFC_OUTPUT_FILE\t\t\t\t" << pfc_output_file << '\n';
+				std::cout << "PFC_OUTPUT_FILE\t\t\t" << pfc_output_file << '\n';
 			}else if (key.compare("LINK_DOWN") == 0){
 				conf >> link_down_time >> link_down_A >> link_down_B;
 				std::cout << "LINK_DOWN\t\t\t\t" << link_down_time << ' '<< link_down_A << ' ' << link_down_B << '\n';

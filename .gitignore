@@ -1,0 +1,7 @@
+build/
+.waf-*/
+
+*.pyc
+*.txt
+
+simulation/.lock-waf_linux2_build

@@ -57,6 +57,24 @@ SwitchNode::SwitchNode(){
 		m_lastPktSize[i] = m_lastPktTs[i] = 0;
 	for (uint32_t i = 0; i < pCnt; i++)
 		m_u[i] = 0;
+	
+	//RDMA NPA init
+	for (uint32_t i = 0; i < pCnt; i++)
+		for (uint32_t j = 0; j < epochNum; j++)
+			for (uint32_t k = 0; k < flowEntryNum; k++)
+				m_flowTelemetryData[i][j][k].flowTuple = FiveTuple{0,0,0,0,0};
+	for (uint32_t i = 0; i < pCnt; i++)
+		for (uint32_t j = 0; j < epochNum; j++)
+			for (uint32_t k = 0; k < pCnt; k++){
+				m_portTelemetryData[i][j][k].congestionContribute = 0;
+				m_portTelemetryData[i][j][k].epochID = 0;
+				m_portTelemetryData[i][j][k].pfcOff = 0;
+				m_portTelemetryData[i][j][k].lastTimeStep = 0;
+			}
+	for (uint32_t i = 0; i < pCnt; i++)
+		for (uint32_t j = 0; j < pCnt; j++)
+			m_portToPortBytes[i][j] = 0;
+	
 }
 
 int SwitchNode::GetOutDev(Ptr<const Packet> p, CustomHeader &ch){
@@ -88,6 +106,19 @@ int SwitchNode::GetOutDev(Ptr<const Packet> p, CustomHeader &ch){
 	return nexthops[idx];
 }
 
+void SwitchNode::CheckAndSendSignal(uint32_t outDev, uint32_t qIndex){
+	if(m_mmu->egress_bytes[outDev][qIndex] > egressThreshold){
+		Ptr<QbbNetDevice> device = DynamicCast<QbbNetDevice>(m_devices[outDev]);
+		bool paused = device->GetEgressPaused(qIndex);
+		for(int inDev = 0; inDev < pCnt; inDev++){
+			if(m_portToPortBytes[inDev][outDev] > rateThreshold){
+				Ptr<QbbNetDevice> device = DynamicCast<QbbNetDevice>(m_devices[inDev]);
+				device->SendSignal(qIndex, m_portToPortBytes[inDev][outDev], GetEpochIdx(), outDev, paused);
+			}
+		}
+	}
+}
+
 void SwitchNode::CheckAndSendPfc(uint32_t inDev, uint32_t qIndex){
 	Ptr<QbbNetDevice> device = DynamicCast<QbbNetDevice>(m_devices[inDev]);
 	if (m_mmu->CheckShouldPause(inDev, qIndex)){
@@ -104,6 +135,32 @@ void SwitchNode::CheckAndSendResume(uint32_t inDev, uint32_t qIndex){
 }
 
 void SwitchNode::SendToDev(Ptr<Packet>p, CustomHeader &ch){
+
+	//RDMA NPA : signal packet parse
+	if (ch.l3Prot == 0xFB){
+		FlowIdTag t;
+		p->PeekPacketTag(t);
+		uint32_t inDev = t.GetFlowId();
+		uint32_t epochIdx = GetEpochIdx();
+		auto &entry = m_portTelemetryData[inDev][epochIdx][ch.signal.congestionPort];
+		entry.epochID = ch.signal.epochID;
+		entry.pfcOff = ch.signal.pfcOff;
+		entry.congestionContribute = ch.signal.flowRate;
+		entry.lastTimeStep = ch.signal.lastTimeStep;
+		return;	
+	}
+	//RDMA NPA : polling packet parse 
+	else if(ch.l3Prot == 0xFA){
+		for(uint32_t idx = 0; idx < pCnt; idx++){
+			if(Simulator::Now().GetTimeStep() >> 5 - ch.polling.portTelemetryData[idx].lastTimeStep < epoch * (epochNum - 1)){
+				uint8_t epochID = ch.polling.portTelemetryData[idx].epochID;
+				DynamicCast<QbbNetDevice>(m_devices[idx])->SendPolling(0, (QbbNetDevice::PortTelemetryData*)m_portTelemetryData[idx][epochID], pCnt);
+
+				//TODO : collect data
+			}
+		}
+	}
+
 	int idx = GetOutDev(p, ch);
 	if (idx >= 0){
 		NS_ASSERT_MSG(m_devices[idx]->IsLinkUp(), "The routing table look up should return link that is up");
@@ -128,12 +185,70 @@ void SwitchNode::SendToDev(Ptr<Packet>p, CustomHeader &ch){
 				return; // Drop
 			}
 			CheckAndSendPfc(inDev, qIndex);
+
+			// RDMA NPA: send signal
+			CheckAndSendSignal(idx, qIndex);
 		}
+
+		// RDMA NPA: traffic meter
+		if (!(ch.l3Prot == 0xFF || ch.l3Prot == 0xFE || ch.l3Prot == 0xFB || (m_ackHighPrio && (ch.l3Prot == 0xFD || ch.l3Prot == 0xFC)))){
+			m_portToPortBytes[inDev][idx] += p->GetSize(); // TODO: epoch
+
+			FiveTuple fiveTuple{
+				.srcIp = ch.sip,
+				.dstIp = ch.dip,
+				.srcPort = ch.l3Prot == 0x06 ? ch.tcp.sport : ch.udp.sport,
+				.dstPort = ch.l3Prot == 0x06 ? ch.tcp.dport : ch.udp.dport,
+				.protocol = ch.l3Prot
+			};
+			uint32_t epochIdx = GetEpochIdx();
+			uint32_t flowIdx = FiveTupleHash(fiveTuple);
+			auto &entry = m_flowTelemetryData[idx][epochIdx][flowIdx];
+			bool newEntry = Simulator::Now().GetTimeStep() - entry.lastTimeStep > epoch * (epochNum - 1);
+			if (entry.flowTuple == fiveTuple && !newEntry){
+				entry.ingressPort = inDev;
+				entry.priority = qIndex;
+				uint32_t seq = ch.l3Prot == 0x06 ? ch.tcp.seq : ch.udp.seq;
+				if(seq < entry.minSeq){
+					entry.minSeq = seq;
+				}
+				if(seq > entry.maxSeq){
+					entry.maxSeq = seq;
+				}
+				entry.packetNum++;
+				entry.totalVolume += p->GetSize();
+				entry.enqQdepth += m_mmu->ingress_queue_length[inDev][qIndex];
+				if(DynamicCast<QbbNetDevice>(m_devices[idx])->GetEgressPaused(qIndex)){
+					entry.pfcPausedPacketNum++;
+					// send polling
+					if(entry.pfcPausedPacketNum > pausedPacketThreshold){
+						DynamicCast<QbbNetDevice>(m_devices[idx])->SendPolling(qIndex, (QbbNetDevice::PortTelemetryData*)m_portTelemetryData[inDev][epochIdx], pCnt);
+					}
+				}
+				entry.lastTimeStep = Simulator::Now().GetTimeStep();
+			} else{
+				entry.flowTuple = fiveTuple;
+				entry.ingressPort = inDev;
+				entry.priority = qIndex;
+				entry.minSeq = entry.maxSeq = ch.l3Prot == 0x06 ? ch.tcp.seq : ch.udp.seq;
+				entry.packetNum = 1;
+				entry.totalVolume = p->GetSize();
+				entry.enqQdepth = m_mmu->ingress_queue_length[inDev][qIndex];
+				if(DynamicCast<QbbNetDevice>(m_devices[idx])->GetEgressPaused(qIndex)){
+					entry.pfcPausedPacketNum = 1;
+				}
+				entry.lastTimeStep = Simulator::Now().GetTimeStep();
+			}
+		}
+
+
+
 		m_bytes[inDev][idx][qIndex] += p->GetSize();
 		m_devices[idx]->SwitchSend(qIndex, p, ch);
 	}else
 		return; // Drop
 }
+
 
 uint32_t SwitchNode::EcmpHash(const uint8_t* key, size_t len, uint32_t seed) {
   uint32_t h = seed;
@@ -171,6 +286,14 @@ uint32_t SwitchNode::EcmpHash(const uint8_t* key, size_t len, uint32_t seed) {
   h *= 0xc2b2ae35;
   h ^= h >> 16;
   return h;
+}
+
+uint32_t SwitchNode::FiveTupleHash(const FiveTuple &fiveTuple){
+	return EcmpHash((const uint8_t*)&fiveTuple, sizeof(fiveTuple), flowHashSeed) % flowEntryNum;
+}
+
+uint32_t SwitchNode::GetEpochIdx(){
+	return Simulator::Now().GetTimeStep() / epoch % epochNum;
 }
 
 void SwitchNode::SetEcmpSeed(uint32_t seed){

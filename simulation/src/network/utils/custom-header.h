@@ -131,6 +131,26 @@ public:
 		  uint32_t qlen;
 		  uint8_t qIndex;
 	  } pfc;
+
+    //RDMA NPA Header TODO
+    struct {
+      uint32_t epochID;
+      uint32_t flowRate;
+      uint8_t congestionPort : 7;
+      uint8_t pfcOff : 1;
+
+      uint32_t lastTimeStep;
+    } signal; //l3Port = 0xFB
+
+    struct {
+      struct
+      {
+        uint8_t epochID : 7;
+        uint8_t pfcOff : 1;
+        uint32_t lastTimeStep;
+      } portTelemetryData[257];
+    } polling; //l3Port = 0xFA
+    
   };
 
   uint8_t GetIpv4EcnBits (void) const;
