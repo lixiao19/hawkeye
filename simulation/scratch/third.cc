@@ -78,7 +78,7 @@ uint32_t enable_trace = 1;
 
 uint32_t buffer_size = 16;
 
-uint32_t qlen_dump_interval = 100000000, qlen_mon_interval = 100;
+uint32_t qlen_dump_interval = 1000000, qlen_mon_interval = 100;
 uint64_t qlen_mon_start = 2000000000, qlen_mon_end = 2100000000;
 string qlen_mon_file;
 
@@ -543,37 +543,37 @@ int main(int argc, char *argv[])
 				std::cout << "FCT_OUTPUT_FILE\t\t\t" << fct_output_file << '\n';
 			}else if (key.compare("HAS_WIN") == 0){
 				conf >> has_win;
-				std::cout << "HAS_WIN\t\t" << has_win << "\n";
+				std::cout << "HAS_WIN\t\t\t\t" << has_win << "\n";
 			}else if (key.compare("GLOBAL_T") == 0){
 				conf >> global_t;
-				std::cout << "GLOBAL_T\t\t" << global_t << '\n';
+				std::cout << "GLOBAL_T\t\t\t" << global_t << '\n';
 			}else if (key.compare("MI_THRESH") == 0){
 				conf >> mi_thresh;
-				std::cout << "MI_THRESH\t\t" << mi_thresh << '\n';
+				std::cout << "MI_THRESH\t\t\t" << mi_thresh << '\n';
 			}else if (key.compare("VAR_WIN") == 0){
 				uint32_t v;
 				conf >> v;
 				var_win = v;
-				std::cout << "VAR_WIN\t\t" << v << '\n';
+				std::cout << "VAR_WIN\t\t\t\t" << v << '\n';
 			}else if (key.compare("FAST_REACT") == 0){
 				uint32_t v;
 				conf >> v;
 				fast_react = v;
-				std::cout << "FAST_REACT\t\t" << v << '\n';
+				std::cout << "FAST_REACT\t\t\t" << v << '\n';
 			}else if (key.compare("U_TARGET") == 0){
 				conf >> u_target;
-				std::cout << "U_TARGET\t\t" << u_target << '\n';
+				std::cout << "U_TARGET\t\t\t" << u_target << '\n';
 			}else if (key.compare("INT_MULTI") == 0){
 				conf >> int_multi;
-				std::cout << "INT_MULTI\t\t\t\t" << int_multi << '\n';
+				std::cout << "INT_MULTI\t\t\t" << int_multi << '\n';
 			}else if (key.compare("RATE_BOUND") == 0){
 				uint32_t v;
 				conf >> v;
 				rate_bound = v;
-				std::cout << "RATE_BOUND\t\t" << rate_bound << '\n';
+				std::cout << "RATE_BOUND\t\t\t" << rate_bound << '\n';
 			}else if (key.compare("ACK_HIGH_PRIO") == 0){
 				conf >> ack_high_prio;
-				std::cout << "ACK_HIGH_PRIO\t\t" << ack_high_prio << '\n';
+				std::cout << "ACK_HIGH_PRIO\t\t\t" << ack_high_prio << '\n';
 			}else if (key.compare("DCTCP_RATE_AI") == 0){
 				conf >> dctcp_rate_ai;
 				std::cout << "DCTCP_RATE_AI\t\t\t" << dctcp_rate_ai << "\n";
@@ -582,14 +582,14 @@ int main(int argc, char *argv[])
 				std::cout << "PFC_OUTPUT_FILE\t\t\t" << pfc_output_file << '\n';
 			}else if (key.compare("LINK_DOWN") == 0){
 				conf >> link_down_time >> link_down_A >> link_down_B;
-				std::cout << "LINK_DOWN\t\t\t\t" << link_down_time << ' '<< link_down_A << ' ' << link_down_B << '\n';
+				std::cout << "LINK_DOWN\t\t\t" << link_down_time << ' '<< link_down_A << ' ' << link_down_B << '\n';
 			}else if (key.compare("ENABLE_TRACE") == 0){
 				conf >> enable_trace;
-				std::cout << "ENABLE_TRACE\t\t\t\t" << enable_trace << '\n';
+				std::cout << "ENABLE_TRACE\t\t\t" << enable_trace << '\n';
 			}else if (key.compare("KMAX_MAP") == 0){
 				int n_k ;
 				conf >> n_k;
-				std::cout << "KMAX_MAP\t\t\t\t";
+				std::cout << "KMAX_MAP\t\t\t";
 				for (int i = 0; i < n_k; i++){
 					uint64_t rate;
 					uint32_t k;
@@ -601,7 +601,7 @@ int main(int argc, char *argv[])
 			}else if (key.compare("KMIN_MAP") == 0){
 				int n_k ;
 				conf >> n_k;
-				std::cout << "KMIN_MAP\t\t\t\t";
+				std::cout << "KMIN_MAP\t\t\t";
 				for (int i = 0; i < n_k; i++){
 					uint64_t rate;
 					uint32_t k;
@@ -613,7 +613,7 @@ int main(int argc, char *argv[])
 			}else if (key.compare("PMAX_MAP") == 0){
 				int n_k ;
 				conf >> n_k;
-				std::cout << "PMAX_MAP\t\t\t\t";
+				std::cout << "PMAX_MAP\t\t\t";
 				for (int i = 0; i < n_k; i++){
 					uint64_t rate;
 					double p;
@@ -624,32 +624,32 @@ int main(int argc, char *argv[])
 				std::cout<<'\n';
 			}else if (key.compare("BUFFER_SIZE") == 0){
 				conf >> buffer_size;
-				std::cout << "BUFFER_SIZE\t\t\t\t" << buffer_size << '\n';
+				std::cout << "BUFFER_SIZE\t\t\t" << buffer_size << '\n';
 			}else if (key.compare("QLEN_MON_FILE") == 0){
 				conf >> qlen_mon_file;
-				std::cout << "QLEN_MON_FILE\t\t\t\t" << qlen_mon_file << '\n';
+				std::cout << "QLEN_MON_FILE\t\t\t" << qlen_mon_file << '\n';
 			}else if (key.compare("QLEN_MON_START") == 0){
 				conf >> qlen_mon_start;
-				std::cout << "QLEN_MON_START\t\t\t\t" << qlen_mon_start << '\n';
+				std::cout << "QLEN_MON_START\t\t\t" << qlen_mon_start << '\n';
 			}else if (key.compare("QLEN_MON_END") == 0){
 				conf >> qlen_mon_end;
-				std::cout << "QLEN_MON_END\t\t\t\t" << qlen_mon_end << '\n';
+				std::cout << "QLEN_MON_END\t\t\t" << qlen_mon_end << '\n';
 			}else if (key.compare("MULTI_RATE") == 0){
 				int v;
 				conf >> v;
 				multi_rate = v;
-				std::cout << "MULTI_RATE\t\t\t\t" << multi_rate << '\n';
+				std::cout << "MULTI_RATE\t\t\t" << multi_rate << '\n';
 			}else if (key.compare("SAMPLE_FEEDBACK") == 0){
 				int v;
 				conf >> v;
 				sample_feedback = v;
-				std::cout << "SAMPLE_FEEDBACK\t\t\t\t" << sample_feedback << '\n';
+				std::cout << "SAMPLE_FEEDBACK\t\t\t" << sample_feedback << '\n';
 			}else if(key.compare("PINT_LOG_BASE") == 0){
 				conf >> pint_log_base;
-				std::cout << "PINT_LOG_BASE\t\t\t\t" << pint_log_base << '\n';
+				std::cout << "PINT_LOG_BASE\t\t\t" << pint_log_base << '\n';
 			}else if (key.compare("PINT_PROB") == 0){
 				conf >> pint_prob;
-				std::cout << "PINT_PROB\t\t\t\t" << pint_prob << '\n';
+				std::cout << "PINT_PROB\t\t\t" << pint_prob << '\n';
 			}
 			fflush(stdout);
 		}
@@ -844,7 +844,7 @@ int main(int argc, char *argv[])
 				}
 			}
 			sw->m_mmu->ConfigNPort(sw->GetNDevices()-1);
-			sw->m_mmu->ConfigBufferSize(buffer_size* 1024 * 1024);
+			sw->m_mmu->ConfigBufferSize(buffer_size * 1024 * 1024);
 			sw->m_mmu->node_id = sw->GetId();
 		}
 	}
@@ -956,8 +956,12 @@ int main(int argc, char *argv[])
 	}
 
 	FILE *trace_output = fopen(trace_output_file.c_str(), "w");
-	if (enable_trace)
+	if (enable_trace){
 		qbb.EnableTracing(trace_output, trace_nodes);
+		// AsciiTraceHelper ascii;
+		// qbb.EnableAsciiAll(ascii.CreateFileStream("a.tr"));
+		// qbb.EnablePcapAll("a.pcap");
+	}
 
 	// dump link speed to trace file
 	{

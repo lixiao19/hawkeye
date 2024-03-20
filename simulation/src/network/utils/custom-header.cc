@@ -189,7 +189,7 @@ void CustomHeader::Serialize (Buffer::Iterator start) const{
 		  i.WriteU8 (signal.congestionPort << 1 | signal.pfcOff);
 		  i.WriteU32 (signal.lastTimeStep);
 	  }else if(l3Prot == 0xFA){ // polling TODO
-	  	  for(int idx = 0; idx < 256; idx++){
+	  	  for(int idx = 0; idx < 257; idx++){
 	  		  i.WriteU8(polling.portTelemetryData[idx].epochID << 1 | polling.portTelemetryData[idx].pfcOff);
 			  i.WriteU32(polling.portTelemetryData[idx].lastTimeStep);
 	  	  }
@@ -335,15 +335,17 @@ CustomHeader::Deserialize (Buffer::Iterator start)
 	  } else if (l3Prot == 0xFB){ // signal TODO
 		  signal.epochID = i.ReadU32();
 		  signal.flowRate = i.ReadU32();
-		  signal.congestionPort = i.ReadU8() >> 1;
-		  signal.pfcOff = i.ReadU8() & 0x1;
+		  uint8_t tmp = i.ReadU8();
+		  signal.congestionPort = tmp >> 1;
+		  signal.pfcOff = tmp & 0x1;
 		  signal.lastTimeStep = i.ReadU32();
 		  l4Size = 13;
 	  } else if(l3Prot == 0xFA){ // polling TODO
-	  	  for(int idx = 0; idx < 256; idx++){
-			  polling.portTelemetryData[idx].epochID = i.ReadU8() >> 1;
-			  polling.portTelemetryData[idx].pfcOff = i.ReadU8() & 0x1;
-			  polling.portTelemetryData[idx].lastTimeStep = i.ReadU32();
+	  	  for(int idx = 0; idx < 257; idx++){
+			uint8_t tmp = i.ReadU8();
+			polling.portTelemetryData[idx].epochID = tmp >> 1;
+			polling.portTelemetryData[idx].pfcOff = tmp & 0x1;
+			polling.portTelemetryData[idx].lastTimeStep = i.ReadU32();
 		  }
 		  l4Size = 5 * 257;
 	  }

@@ -444,7 +444,7 @@ namespace ns3 {
 		ch.signal.epochID = epoch;
 		ch.signal.flowRate = rate;
 		ch.signal.pfcOff = pfcOff;
-		ch.signal.lastTimeStep = Simulator::Now().GetTimeStep() >> 5;
+		ch.signal.lastTimeStep = (uint32_t)(Simulator::Now().GetTimeStep() >> 5);
 		uint16_t temp;
 		ProcessHeader(p, temp);
 		p->RemoveHeader(ipv4h);
@@ -459,7 +459,7 @@ namespace ns3 {
 		ipv4h.SetProtocol(0xFA);
 		ipv4h.SetSource(m_node->GetObject<Ipv4>()->GetAddress(m_ifIndex, 0).GetLocal());
 		ipv4h.SetDestination(Ipv4Address("255.255.255.255"));
-		ipv4h.SetPayloadSize(9);	//TODO : signal size
+		ipv4h.SetPayloadSize(5 * 257);	//TODO : polling size
 		ipv4h.SetTtl(1);
 		ipv4h.SetIdentification(UniformVariable(0, 65536).GetValue());
 		p->AddHeader(ipv4h);

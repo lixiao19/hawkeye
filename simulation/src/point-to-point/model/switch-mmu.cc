@@ -61,9 +61,15 @@ namespace ns3 {
 		}
 
 		ingress_queue_length[port][qIndex]++;
+		// if(Simulator::Now().GetTimeStep() > 2009999900 && Simulator::Now().GetTimeStep() < 2010000100){
+		// 	printf("%d %d %d %d %d %d\n", port, qIndex, ingress_queue_length[port][qIndex],hdrm_bytes[port][qIndex],ingress_bytes[port][qIndex],GetPfcThreshold(port));
+		// }
 	}
 	void SwitchMmu::UpdateEgressAdmission(uint32_t port, uint32_t qIndex, uint32_t psize){
 		egress_bytes[port][qIndex] += psize;
+		// if(Simulator::Now().GetTimeStep() > 2009999900 && Simulator::Now().GetTimeStep() < 2010000100){
+		// 	printf("%d %d %d\n", port, qIndex,egress_bytes[port][qIndex]);
+		// }
 	}
 	void SwitchMmu::RemoveFromIngressAdmission(uint32_t port, uint32_t qIndex, uint32_t psize){
 		uint32_t from_hdrm = std::min(hdrm_bytes[port][qIndex], psize);

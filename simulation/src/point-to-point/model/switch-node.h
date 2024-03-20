@@ -30,11 +30,14 @@ class SwitchNode : public Node{
 	// RDMA NPA
 	static const uint32_t flowHashSeed = 0x233;	// Seed for flow hash
 	static const uint32_t flowEntryNum = (1 << 12) - 1;	// Number of flowTelemetryData entries
-	static const uint32_t epoch = 1000000;	// 1s
+	static const uint32_t epoch = 100000;	// 
 	static const uint32_t epochNum = 15;	//
-	static const uint32_t egressThreshold = 3 * 1024;	// signal threshold??
-	static const uint32_t rateThreshold = 1024 * 1024 * 1024;	// rate threshold??	8Gbps
-	static const uint32_t pausedPacketThreshold = 20;	// pfc paused packet threshold
+	static const uint32_t egressThreshold = 64 * 1024;	// signal threshold??
+	static const uint32_t rateThreshold = 1024 * 1024 * 1024 * epoch / 1000000000;	// rate threshold??	8Gbps
+	static const uint32_t pausedPacketThreshold = 10;	// pfc paused packet threshold
+	static const uint32_t portToPortSlot = 5;	// port to port bytes slot
+	uint64_t m_lastSignalEpoch;	// last signal time
+	uint32_t m_slotIdx;	// current epoch index
 
 	struct FiveTuple{
 		uint32_t srcIp;
@@ -74,6 +77,7 @@ class SwitchNode : public Node{
 	PortTelemetryData m_portTelemetryData[pCnt][epochNum][pCnt]; // port telemetry data
 	// uint64_t m_epochStart[pCnt][epochNum]; // epoch start time
 	uint32_t m_portToPortBytes[pCnt][pCnt]; // bytes from port to port
+	uint32_t m_portToPortBytesSlot[pCnt][pCnt][portToPortSlot]; // port to port bytes slot
 
 protected:
 	bool m_ecnEnabled;

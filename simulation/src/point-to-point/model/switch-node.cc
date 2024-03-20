@@ -59,6 +59,7 @@ SwitchNode::SwitchNode(){
 		m_u[i] = 0;
 	
 	//RDMA NPA init
+	m_lastSignalEpoch = 0;
 	for (uint32_t i = 0; i < pCnt; i++)
 		for (uint32_t j = 0; j < epochNum; j++)
 			for (uint32_t k = 0; k < flowEntryNum; k++)
@@ -72,8 +73,11 @@ SwitchNode::SwitchNode(){
 				m_portTelemetryData[i][j][k].lastTimeStep = 0;
 			}
 	for (uint32_t i = 0; i < pCnt; i++)
-		for (uint32_t j = 0; j < pCnt; j++)
+		for (uint32_t j = 0; j < pCnt; j++){
 			m_portToPortBytes[i][j] = 0;
+			for(uint32_t k = 0; k < portToPortSlot; k++)
+				m_portToPortBytesSlot[i][j][k] = 0;
+		}
 	
 }
 
@@ -107,7 +111,8 @@ int SwitchNode::GetOutDev(Ptr<const Packet> p, CustomHeader &ch){
 }
 
 void SwitchNode::CheckAndSendSignal(uint32_t outDev, uint32_t qIndex){
-	if(m_mmu->egress_bytes[outDev][qIndex] > egressThreshold){
+	if(m_mmu->egress_bytes[outDev][qIndex] > egressThreshold && Simulator::Now().GetTimeStep() / epoch > m_lastSignalEpoch){
+		m_lastSignalEpoch = Simulator::Now().GetTimeStep() / epoch;
 		Ptr<QbbNetDevice> device = DynamicCast<QbbNetDevice>(m_devices[outDev]);
 		bool paused = device->GetEgressPaused(qIndex);
 		for(int inDev = 0; inDev < pCnt; inDev++){
@@ -152,7 +157,7 @@ void SwitchNode::SendToDev(Ptr<Packet>p, CustomHeader &ch){
 	//RDMA NPA : polling packet parse 
 	else if(ch.l3Prot == 0xFA){
 		for(uint32_t idx = 0; idx < pCnt; idx++){
-			if(Simulator::Now().GetTimeStep() >> 5 - ch.polling.portTelemetryData[idx].lastTimeStep < epoch * (epochNum - 1)){
+			if((uint32_t)(Simulator::Now().GetTimeStep() >> 5) - ch.polling.portTelemetryData[idx].lastTimeStep < (epoch * (epochNum - 1)) >> 5){
 				uint8_t epochID = ch.polling.portTelemetryData[idx].epochID;
 				DynamicCast<QbbNetDevice>(m_devices[idx])->SendPolling(0, (QbbNetDevice::PortTelemetryData*)m_portTelemetryData[idx][epochID], pCnt);
 
@@ -191,8 +196,18 @@ void SwitchNode::SendToDev(Ptr<Packet>p, CustomHeader &ch){
 		}
 
 		// RDMA NPA: traffic meter
-		if (!(ch.l3Prot == 0xFF || ch.l3Prot == 0xFE || ch.l3Prot == 0xFB || (m_ackHighPrio && (ch.l3Prot == 0xFD || ch.l3Prot == 0xFC)))){
-			m_portToPortBytes[inDev][idx] += p->GetSize(); // TODO: epoch
+		if (!(ch.l3Prot == 0xFF || ch.l3Prot == 0xFE || ch.l3Prot == 0xFB || ch.l3Prot == 0xFA || (m_ackHighPrio && (ch.l3Prot == 0xFD || ch.l3Prot == 0xFC)))){
+			if(Simulator::Now().GetTimeStep() / (epoch / portToPortSlot) % portToPortSlot > m_slotIdx){
+				m_slotIdx = Simulator::Now().GetTimeStep() / (epoch / portToPortSlot) % portToPortSlot;
+				for(uint32_t inDev = 0; inDev < pCnt; inDev++){
+					for(uint32_t outDev = 0; outDev < pCnt; outDev++){
+						m_portToPortBytes[inDev][outDev] -= m_portToPortBytesSlot[inDev][outDev][m_slotIdx];
+						m_portToPortBytesSlot[inDev][outDev][m_slotIdx] = 0;
+					}
+				}
+			}
+			m_portToPortBytesSlot[inDev][idx][m_slotIdx] += p->GetSize();
+			m_portToPortBytes[inDev][idx] += p->GetSize(); 
 
 			FiveTuple fiveTuple{
 				.srcIp = ch.sip,
@@ -220,9 +235,8 @@ void SwitchNode::SendToDev(Ptr<Packet>p, CustomHeader &ch){
 				entry.enqQdepth += m_mmu->ingress_queue_length[inDev][qIndex];
 				if(DynamicCast<QbbNetDevice>(m_devices[idx])->GetEgressPaused(qIndex)){
 					entry.pfcPausedPacketNum++;
-					// send polling
 					if(entry.pfcPausedPacketNum > pausedPacketThreshold){
-						DynamicCast<QbbNetDevice>(m_devices[idx])->SendPolling(qIndex, (QbbNetDevice::PortTelemetryData*)m_portTelemetryData[inDev][epochIdx], pCnt);
+						DynamicCast<QbbNetDevice>(m_devices[idx])->SendPolling(qIndex, (QbbNetDevice::PortTelemetryData*)m_portTelemetryData[idx][epochIdx], pCnt);
 					}
 				}
 				entry.lastTimeStep = Simulator::Now().GetTimeStep();
@@ -234,8 +248,9 @@ void SwitchNode::SendToDev(Ptr<Packet>p, CustomHeader &ch){
 				entry.packetNum = 1;
 				entry.totalVolume = p->GetSize();
 				entry.enqQdepth = m_mmu->ingress_queue_length[inDev][qIndex];
+				entry.pfcPausedPacketNum = 0;
 				if(DynamicCast<QbbNetDevice>(m_devices[idx])->GetEgressPaused(qIndex)){
-					entry.pfcPausedPacketNum = 1;
+					entry.pfcPausedPacketNum++;
 				}
 				entry.lastTimeStep = Simulator::Now().GetTimeStep();
 			}
