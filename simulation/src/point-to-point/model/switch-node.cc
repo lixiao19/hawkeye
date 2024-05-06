@@ -78,7 +78,10 @@ SwitchNode::SwitchNode(){
 			for(uint32_t k = 0; k < portToPortSlot; k++)
 				m_portToPortBytesSlot[i][j][k] = 0;
 		}
-	
+	for (uint32_t i = 0; i < pCnt; i++)
+		m_lastPollingEpoch[i] = 0;
+	m_slotIdx = 0;
+	m_lastSignalEpoch = 0;
 }
 
 int SwitchNode::GetOutDev(Ptr<const Packet> p, CustomHeader &ch){
@@ -119,6 +122,10 @@ void SwitchNode::CheckAndSendSignal(uint32_t outDev, uint32_t qIndex){
 			if(m_portToPortBytes[inDev][outDev] > rateThreshold){
 				Ptr<QbbNetDevice> device = DynamicCast<QbbNetDevice>(m_devices[inDev]);
 				device->SendSignal(qIndex, m_portToPortBytes[inDev][outDev], GetEpochIdx(), outDev, paused);
+				printf("port id: %d\n", inDev);
+				printf("epoch id: %d\n", GetEpochIdx());
+				printf("pfc off: %d\n", paused);
+				printf("congestion contribute: %d\n",  m_portToPortBytes[inDev][outDev]);
 			}
 		}
 	}
@@ -157,7 +164,7 @@ void SwitchNode::SendToDev(Ptr<Packet>p, CustomHeader &ch){
 	//RDMA NPA : polling packet parse 
 	else if(ch.l3Prot == 0xFA){
 		for(uint32_t idx = 0; idx < pCnt; idx++){
-			if((uint32_t)(Simulator::Now().GetTimeStep() >> 5) - ch.polling.portTelemetryData[idx].lastTimeStep < (epoch * (epochNum - 1)) >> 5){
+			if((uint32_t)(Simulator::Now().GetTimeStep() >> 5) - ch.polling.portTelemetryData[idx].lastTimeStep < (epoch * (epochNum - 1)) >> 5 && ch.polling.portTelemetryData[idx].pfcOff == 1){
 				uint8_t epochID = ch.polling.portTelemetryData[idx].epochID;
 				DynamicCast<QbbNetDevice>(m_devices[idx])->SendPolling(0, (QbbNetDevice::PortTelemetryData*)m_portTelemetryData[idx][epochID], pCnt);
 
@@ -184,8 +191,19 @@ void SwitchNode::SendToDev(Ptr<Packet>p, CustomHeader &ch){
 		uint32_t inDev = t.GetFlowId();
 		if (qIndex != 0){ //not highest priority
 			if (m_mmu->CheckIngressAdmission(inDev, qIndex, p->GetSize()) && m_mmu->CheckEgressAdmission(idx, qIndex, p->GetSize())){			// Admission control
+				if(Simulator::Now().GetTimeStep() > 2009999900 && Simulator::Now().GetTimeStep() < 2010100000){
+					printf("sw node update%d %lld\n", m_id, Simulator::Now().GetTimeStep());	
+				}	
 				m_mmu->UpdateIngressAdmission(inDev, qIndex, p->GetSize());
 				m_mmu->UpdateEgressAdmission(idx, qIndex, p->GetSize());
+
+				//temp detect 
+				if(inDev == 1 && fp_ingress != NULL && (Simulator::Now().GetTimeStep() < 2010070000 && Simulator::Now().GetTimeStep() > 2009990000)){
+					fprintf(fp_ingress,"%lld %d\n", Simulator::Now().GetTimeStep(), m_mmu->ingress_bytes[inDev][qIndex]);
+				}
+				if(idx == 2 && fp_egress != NULL && (Simulator::Now().GetTimeStep() < 2010070000 && Simulator::Now().GetTimeStep() > 2009990000)){
+					fprintf(fp_egress,"%lld %d\n", Simulator::Now().GetTimeStep(), m_mmu->egress_bytes[idx][qIndex]);
+				}
 			}else{
 				return; // Drop
 			}
@@ -197,8 +215,8 @@ void SwitchNode::SendToDev(Ptr<Packet>p, CustomHeader &ch){
 
 		// RDMA NPA: traffic meter
 		if (!(ch.l3Prot == 0xFF || ch.l3Prot == 0xFE || ch.l3Prot == 0xFB || ch.l3Prot == 0xFA || (m_ackHighPrio && (ch.l3Prot == 0xFD || ch.l3Prot == 0xFC)))){
-			if(Simulator::Now().GetTimeStep() / (epoch / portToPortSlot) % portToPortSlot > m_slotIdx){
-				m_slotIdx = Simulator::Now().GetTimeStep() / (epoch / portToPortSlot) % portToPortSlot;
+			if((Simulator::Now().GetTimeStep() / (epoch / portToPortSlot)) % portToPortSlot != m_slotIdx){
+				m_slotIdx = (Simulator::Now().GetTimeStep() / (epoch / portToPortSlot)) % portToPortSlot;
 				for(uint32_t inDev = 0; inDev < pCnt; inDev++){
 					for(uint32_t outDev = 0; outDev < pCnt; outDev++){
 						m_portToPortBytes[inDev][outDev] -= m_portToPortBytesSlot[inDev][outDev][m_slotIdx];
@@ -214,7 +232,7 @@ void SwitchNode::SendToDev(Ptr<Packet>p, CustomHeader &ch){
 				.dstIp = ch.dip,
 				.srcPort = ch.l3Prot == 0x06 ? ch.tcp.sport : ch.udp.sport,
 				.dstPort = ch.l3Prot == 0x06 ? ch.tcp.dport : ch.udp.dport,
-				.protocol = ch.l3Prot
+				.protocol = (uint8_t)ch.l3Prot
 			};
 			uint32_t epochIdx = GetEpochIdx();
 			uint32_t flowIdx = FiveTupleHash(fiveTuple);
@@ -233,10 +251,21 @@ void SwitchNode::SendToDev(Ptr<Packet>p, CustomHeader &ch){
 				entry.packetNum++;
 				entry.totalVolume += p->GetSize();
 				entry.enqQdepth += m_mmu->ingress_queue_length[inDev][qIndex];
+
 				if(DynamicCast<QbbNetDevice>(m_devices[idx])->GetEgressPaused(qIndex)){
 					entry.pfcPausedPacketNum++;
-					if(entry.pfcPausedPacketNum > pausedPacketThreshold){
+					if(entry.pfcPausedPacketNum > pausedPacketThreshold && Simulator::Now().GetTimeStep() / epoch > m_lastPollingEpoch[idx]){
+						m_lastPollingEpoch[idx] = Simulator::Now().GetTimeStep() / epoch;
 						DynamicCast<QbbNetDevice>(m_devices[idx])->SendPolling(qIndex, (QbbNetDevice::PortTelemetryData*)m_portTelemetryData[idx][epochIdx], pCnt);
+						printf("sip: %x\n", entry.flowTuple.srcIp);
+						printf("dip: %x\n", entry.flowTuple.dstIp);
+						printf("ingress port: %d\n", entry.ingressPort);
+						printf("min seq: %d\n", entry.minSeq);
+						printf("max seq: %d\n", entry.maxSeq);
+						printf("packet num: %d\n", entry.packetNum);
+						printf("total volume: %d\n", entry.totalVolume);
+						printf("enq q depth: %d\n", entry.enqQdepth);
+						printf("pfc paused packet num: %d\n", entry.pfcPausedPacketNum);
 					}
 				}
 				entry.lastTimeStep = Simulator::Now().GetTimeStep();
@@ -335,8 +364,20 @@ void SwitchNode::SwitchNotifyDequeue(uint32_t ifIndex, uint32_t qIndex, Ptr<Pack
 	p->PeekPacketTag(t);
 	if (qIndex != 0){
 		uint32_t inDev = t.GetFlowId();
+		if(Simulator::Now().GetTimeStep() > 2009999900 && Simulator::Now().GetTimeStep() < 2010100000){
+			printf("sw node remove %d %lld\n", m_id, Simulator::Now().GetTimeStep());	
+		}	
 		m_mmu->RemoveFromIngressAdmission(inDev, qIndex, p->GetSize());
 		m_mmu->RemoveFromEgressAdmission(ifIndex, qIndex, p->GetSize());
+
+		//temp detect 
+		if(inDev == 1 && fp_ingress != NULL && (Simulator::Now().GetTimeStep() < 2010070000 && Simulator::Now().GetTimeStep() > 2009990000)){
+			fprintf(fp_ingress,"%lld %d\n", Simulator::Now().GetTimeStep(), m_mmu->ingress_bytes[inDev][qIndex]);
+		}
+		if(ifIndex == 2 && fp_ingress != NULL && (Simulator::Now().GetTimeStep() < 2010070000 && Simulator::Now().GetTimeStep() > 2009990000)){
+			fprintf(fp_egress,"%lld %d\n", Simulator::Now().GetTimeStep(), m_mmu->egress_bytes[ifIndex][qIndex]);
+		}
+
 		m_bytes[inDev][ifIndex][qIndex] -= p->GetSize();
 		if (m_ecnEnabled){
 			bool egressCongested = m_mmu->ShouldSendCN(ifIndex, qIndex);

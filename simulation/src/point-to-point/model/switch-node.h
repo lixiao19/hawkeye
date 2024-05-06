@@ -38,6 +38,7 @@ class SwitchNode : public Node{
 	static const uint32_t portToPortSlot = 5;	// port to port bytes slot
 	uint64_t m_lastSignalEpoch;	// last signal time
 	uint32_t m_slotIdx;	// current epoch index
+	uint64_t m_lastPollingEpoch[pCnt];	// last polling epoch
 
 	struct FiveTuple{
 		uint32_t srcIp;
@@ -53,6 +54,7 @@ class SwitchNode : public Node{
 				&& protocol == other.protocol;
 		}
 	};
+	
 	struct FlowTelemetryData{
 		uint8_t ingressPort : 4;   // 4-bit ingress port ??
 		uint8_t priority : 4;      // 4-bit priority
@@ -75,8 +77,8 @@ class SwitchNode : public Node{
 	};
 	FlowTelemetryData m_flowTelemetryData[pCnt][epochNum][flowEntryNum]; // flow telemetry data
 	PortTelemetryData m_portTelemetryData[pCnt][epochNum][pCnt]; // port telemetry data
-	// uint64_t m_epochStart[pCnt][epochNum]; // epoch start time
 	uint32_t m_portToPortBytes[pCnt][pCnt]; // bytes from port to port
+
 	uint32_t m_portToPortBytesSlot[pCnt][pCnt][portToPortSlot]; // port to port bytes slot
 
 protected:
@@ -111,6 +113,10 @@ public:
 	// for approximate calc in PINT
 	int logres_shift(int b, int l);
 	int log2apprx(int x, int b, int m, int l); // given x of at most b bits, use most significant m bits of x, calc the result in l bits
+
+	// for RDMA NPA detect
+	FILE *fp_ingress = NULL;
+	FILE *fp_egress = NULL;
 };
 
 } /* namespace ns3 */
