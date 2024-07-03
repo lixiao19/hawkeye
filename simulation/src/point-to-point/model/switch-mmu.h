@@ -62,6 +62,7 @@ public:
 
 	//RDMA NPA
 	uint32_t ingress_queue_length[pCnt][qCnt];
+	uint32_t egress_queue_length[pCnt][qCnt];
 };
 
 } /* namespace ns3 */

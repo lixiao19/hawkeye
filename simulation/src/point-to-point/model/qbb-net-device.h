@@ -136,7 +136,7 @@ public:
 		uint32_t lastTimeStep;		// last timestep >> 5
 	};
   bool GetEgressPaused(uint32_t qIndex);
-  void SendSignal(uint32_t qIndex, uint32_t rate, uint32_t epoch, uint32_t congestionPort, bool pfcOff);
+  void SendSignal(uint32_t eventID);
   void SendPolling(uint32_t qIndex, PortTelemetryData* data, uint32_t pCnt);
 
 

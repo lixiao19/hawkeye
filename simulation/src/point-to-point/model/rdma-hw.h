@@ -150,6 +150,11 @@ public:
 	void SetPintSmplThresh(double p);
 	void HandleAckHpPint(Ptr<RdmaQueuePair> qp, Ptr<Packet> p, CustomHeader &ch);
 	void UpdateRateHpPint(Ptr<RdmaQueuePair> qp, Ptr<Packet> p, CustomHeader &ch, bool fast_react);
+
+	//RDMA NPA
+	bool m_agent_flag;
+	int m_agent_threshold;
+	bool m_pfc_injection_flag;
 };
 
 } /* namespace ns3 */

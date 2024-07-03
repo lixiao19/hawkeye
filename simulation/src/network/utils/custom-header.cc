@@ -101,9 +101,10 @@ uint32_t CustomHeader::GetSerializedSize (void) const{
 		else if (l3Prot == 0xFE)
 			len += 9;
 		else if (l3Prot == 0xFB)
-			len += 13;	//TODO signal
+			len += 8;	//TODO signal
 		else if (l3Prot == 0xFA)
-			len += 5 * 257;	//TODO
+			// len += 5 * 257;	//TODO polling
+			len += 8;
 	}
 	return len;
 }
@@ -184,15 +185,19 @@ void CustomHeader::Serialize (Buffer::Iterator start) const{
 		  i.WriteU32 (pfc.qlen);
 		  i.WriteU8 (pfc.qIndex);
 	  }else if (l3Prot == 0xFB){ // signal TODO
-		  i.WriteU32 (signal.epochID);
-		  i.WriteU32 (signal.flowRate);
-		  i.WriteU8 (signal.congestionPort << 1 | signal.pfcOff);
-		  i.WriteU32 (signal.lastTimeStep);
+		//   i.WriteU32 (signal.epochID);
+		//   i.WriteU32 (signal.flowRate);
+		//   i.WriteU8 (signal.congestionPort << 1 | signal.pfcOff);
+		//   i.WriteU32 (signal.lastTimeStep);
+		i.WriteU32(signal.seq);
+		i.WriteU32(signal.eventID);
 	  }else if(l3Prot == 0xFA){ // polling TODO
-	  	  for(int idx = 0; idx < 257; idx++){
-	  		  i.WriteU8(polling.portTelemetryData[idx].epochID << 1 | polling.portTelemetryData[idx].pfcOff);
-			  i.WriteU32(polling.portTelemetryData[idx].lastTimeStep);
-	  	  }
+	  	//   for(int idx = 0; idx < 257; idx++){
+	  	// 	  i.WriteU8(polling.portTelemetryData[idx].epochID << 1 | polling.portTelemetryData[idx].pfcOff);
+		// 	  i.WriteU32(polling.portTelemetryData[idx].lastTimeStep);
+	  	//   }
+		i.WriteU32(polling.seq);
+		i.WriteU32(polling.eventID);
 	  }
   }
 }
@@ -333,21 +338,27 @@ CustomHeader::Deserialize (Buffer::Iterator start)
 		  pfc.qIndex = i.ReadU8 ();
 		  l4Size = 9;
 	  } else if (l3Prot == 0xFB){ // signal TODO
-		  signal.epochID = i.ReadU32();
-		  signal.flowRate = i.ReadU32();
-		  uint8_t tmp = i.ReadU8();
-		  signal.congestionPort = tmp >> 1;
-		  signal.pfcOff = tmp & 0x1;
-		  signal.lastTimeStep = i.ReadU32();
-		  l4Size = 13;
+		//   signal.epochID = i.ReadU32();
+		//   signal.flowRate = i.ReadU32();
+		//   uint8_t tmp = i.ReadU8();
+		//   signal.congestionPort = tmp >> 1;
+		//   signal.pfcOff = tmp & 0x1;
+		//   signal.lastTimeStep = i.ReadU32();
+		//   l4Size = 13;
+		  signal.seq = i.ReadU32();
+		  signal.eventID = i.ReadU32();
+		  l4Size = 8;
 	  } else if(l3Prot == 0xFA){ // polling TODO
-	  	  for(int idx = 0; idx < 257; idx++){
-			uint8_t tmp = i.ReadU8();
-			polling.portTelemetryData[idx].epochID = tmp >> 1;
-			polling.portTelemetryData[idx].pfcOff = tmp & 0x1;
-			polling.portTelemetryData[idx].lastTimeStep = i.ReadU32();
-		  }
-		  l4Size = 5 * 257;
+	  	//   for(int idx = 0; idx < 257; idx++){
+		// 	uint8_t tmp = i.ReadU8();
+		// 	polling.portTelemetryData[idx].epochID = tmp >> 1;
+		// 	polling.portTelemetryData[idx].pfcOff = tmp & 0x1;
+		// 	polling.portTelemetryData[idx].lastTimeStep = i.ReadU32();
+		//   }
+		//   l4Size = 5 * 257;
+		polling.seq = i.ReadU32();
+		polling.eventID = i.ReadU32();
+		l4Size = 8;
 	  }
   }
 

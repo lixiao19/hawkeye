@@ -29,16 +29,18 @@ class SwitchNode : public Node{
 
 	// RDMA NPA
 	static const uint32_t flowHashSeed = 0x233;	// Seed for flow hash
-	static const uint32_t flowEntryNum = (1 << 12) - 1;	// Number of flowTelemetryData entries
-	static const uint32_t epoch = 100000;	// 
-	static const uint32_t epochNum = 15;	//
+	static const uint32_t flowEntryNum = (1 << 10);	// Number of flowTelemetryData entries
+	static const uint32_t epoch = 1000000;	// 
+	static const uint32_t epochNum = 2;	//
 	static const uint32_t egressThreshold = 64 * 1024;	// signal threshold??
-	static const uint32_t rateThreshold = 1024 * 1024 * 1024 * epoch / 1000000000;	// rate threshold??	8Gbps
-	static const uint32_t pausedPacketThreshold = 10;	// pfc paused packet threshold
+	static const uint32_t rateThreshold = 1024 * 1024 * 1024 * epoch / 1000000000 / 8;	// rate threshold??	1Gbps
+	// static const uint32_t pausedPacketThreshold = 10;	// pfc paused packet threshold
 	static const uint32_t portToPortSlot = 5;	// port to port bytes slot
 	uint64_t m_lastSignalEpoch;	// last signal time
 	uint32_t m_slotIdx;	// current epoch index
 	uint64_t m_lastPollingEpoch[pCnt];	// last polling epoch
+
+	uint32_t m_lastEventID;	// last event ID
 
 	struct FiveTuple{
 		uint32_t srcIp;
@@ -56,27 +58,24 @@ class SwitchNode : public Node{
 	};
 	
 	struct FlowTelemetryData{
-		uint8_t ingressPort : 4;   // 4-bit ingress port ??
-		uint8_t priority : 4;      // 4-bit priority
 		uint16_t minSeq;           // 16-bit min_seq
 		uint16_t maxSeq;           // 16-bit max_seq
 		uint32_t packetNum;		// 32-bit packet_num
-		uint32_t totalVolume;		// 32-bit total_volume
 		uint32_t enqQdepth;		// 32-bit enq_q_depth
 		uint32_t pfcPausedPacketNum;	// 32-bit pfc_paused_packet_num
-		FiveTuple flowTuple;			// 5-tuple
 
+		FiveTuple flowTuple;			// 5-tuple
 		uint64_t lastTimeStep;		// last timestep
 	};
 	struct PortTelemetryData{
-		uint32_t congestionContribute;	// 32-bit congestion_contribute
-		uint8_t epochID : 7;	// 32-bit epoch_id
-		uint8_t pfcOff : 1;	// 1-bit pfc_off
+		uint32_t enqQdepth;		// 32-bit enq_q_depth
+		uint32_t pfcPausedPacketNum;
+		uint32_t packetNum;		// 32-bit packet_num
 
 		uint32_t lastTimeStep;		// last timestep >> 5
 	};
 	FlowTelemetryData m_flowTelemetryData[pCnt][epochNum][flowEntryNum]; // flow telemetry data
-	PortTelemetryData m_portTelemetryData[pCnt][epochNum][pCnt]; // port telemetry data
+	PortTelemetryData m_portTelemetryData[epochNum][pCnt]; // port telemetry data
 	uint32_t m_portToPortBytes[pCnt][pCnt]; // bytes from port to port
 
 	uint32_t m_portToPortBytesSlot[pCnt][pCnt][portToPortSlot]; // port to port bytes slot
@@ -115,8 +114,10 @@ public:
 	int log2apprx(int x, int b, int m, int l); // given x of at most b bits, use most significant m bits of x, calc the result in l bits
 
 	// for RDMA NPA detect
-	FILE *fp_ingress = NULL;
-	FILE *fp_egress = NULL;
+	FILE *fp_telemetry = NULL;
+	FILE *fp_queue = NULL;
+	// FILE *fp_ingress = NULL;
+	// FILE *fp_egress = NULL;
 };
 
 } /* namespace ns3 */

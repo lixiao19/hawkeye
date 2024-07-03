@@ -80,6 +80,13 @@ public:
 		uint32_t m_incStage;
 	}hpccPint;
 
+	//RDMA NPA agent
+	struct{
+		uint64_t m_lastPollingTime;
+		uint64_t m_maxRtt;
+		uint32_t m_eventID;
+	}npa;
+
 	/***********
 	 * methods
 	 **********/

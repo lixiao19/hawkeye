@@ -23,7 +23,7 @@ namespace ns3 {
 
 	SwitchMmu::SwitchMmu(void){
 		buffer_size = 12 * 1024 * 1024;
-		reserve = 4 * 1024;
+		reserve = 3 * 1024;
 		resume_offset = 3 * 1024;
 
 		// headroom
@@ -32,6 +32,9 @@ namespace ns3 {
 		memset(ingress_bytes, 0, sizeof(ingress_bytes));
 		memset(paused, 0, sizeof(paused));
 		memset(egress_bytes, 0, sizeof(egress_bytes));
+
+		memset(ingress_queue_length, 0, sizeof(ingress_queue_length));
+		memset(egress_queue_length, 0, sizeof(egress_queue_length));
 	}
 	bool SwitchMmu::CheckIngressAdmission(uint32_t port, uint32_t qIndex, uint32_t psize){
 		if (psize + hdrm_bytes[port][qIndex] > headroom[port] && psize + GetSharedUsed(port, qIndex) > GetPfcThreshold(port)){
@@ -61,15 +64,16 @@ namespace ns3 {
 		}
 
 		ingress_queue_length[port][qIndex]++;
-
 		
-		if(Simulator::Now().GetTimeStep() > 2009999900 && Simulator::Now().GetTimeStep() < 2010100000){
+		if(Simulator::Now().GetTimeStep() > 2009999900 && Simulator::Now().GetTimeStep() < 2010300000){
 			printf("ingress %d %d %d %d %d %d\n", port, qIndex, ingress_queue_length[port][qIndex],hdrm_bytes[port][qIndex],ingress_bytes[port][qIndex],GetPfcThreshold(port));
 		}
 	}
 	void SwitchMmu::UpdateEgressAdmission(uint32_t port, uint32_t qIndex, uint32_t psize){
 		egress_bytes[port][qIndex] += psize;
-		if(Simulator::Now().GetTimeStep() > 2009999900 && Simulator::Now().GetTimeStep() < 2010100000){
+
+		egress_queue_length[port][qIndex]++;
+		if(Simulator::Now().GetTimeStep() > 2009999900 && Simulator::Now().GetTimeStep() < 2010300000){
 			printf("egress %d %d %d\n", port, qIndex,egress_bytes[port][qIndex]);
 		}
 	}
@@ -81,13 +85,15 @@ namespace ns3 {
 		shared_used_bytes -= from_shared;
 
 		ingress_queue_length[port][qIndex]--;
-		if(Simulator::Now().GetTimeStep() > 2009999900 && Simulator::Now().GetTimeStep() < 2010100000){
+		if(Simulator::Now().GetTimeStep() > 2009999900 && Simulator::Now().GetTimeStep() < 2010300000){
 			printf("ingress %d %d %d %d %d %d\n", port, qIndex, ingress_queue_length[port][qIndex],hdrm_bytes[port][qIndex],ingress_bytes[port][qIndex],GetPfcThreshold(port));
 		}
 	}
 	void SwitchMmu::RemoveFromEgressAdmission(uint32_t port, uint32_t qIndex, uint32_t psize){
 		egress_bytes[port][qIndex] -= psize;
-		if(Simulator::Now().GetTimeStep() > 2009999900 && Simulator::Now().GetTimeStep() < 2010100000){
+
+		egress_queue_length[port][qIndex]--;
+		if(Simulator::Now().GetTimeStep() > 2009999900 && Simulator::Now().GetTimeStep() < 2010300000){
 			printf("egress %d %d %d\n", port, qIndex,egress_bytes[port][qIndex]);
 		}
 	}
@@ -108,9 +114,9 @@ namespace ns3 {
 	}
 
 	uint32_t SwitchMmu::GetPfcThreshold(uint32_t port){
-		return (buffer_size - total_hdrm - total_rsrv - shared_used_bytes) >> pfc_a_shift[port];
+		// return (buffer_size - total_hdrm - total_rsrv - shared_used_bytes) >> pfc_a_shift[port];
 		// TODO:?
-		// return reserve << 3;
+		return reserve << 2;
 	}
 	uint32_t SwitchMmu::GetSharedUsed(uint32_t port, uint32_t qIndex){
 		uint32_t used = ingress_bytes[port][qIndex];

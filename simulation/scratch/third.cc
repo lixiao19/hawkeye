@@ -20,6 +20,7 @@
 #include <iostream>
 #include <fstream>
 #include <unordered_map>
+#include <set>
 #include <time.h> 
 #include "ns3/core-module.h"
 #include "ns3/qbb-helper.h"
@@ -46,7 +47,7 @@ uint32_t cc_mode = 1;
 bool enable_qcn = true, use_dynamic_pfc_threshold = true;
 uint32_t packet_payload_size = 1000, l2_chunk_size = 0, l2_ack_interval = 0;
 double pause_time = 5, simulator_stop_time = 3.01;
-std::string data_rate, link_delay, topology_file, flow_file, trace_file, trace_output_file;
+std::string data_rate, link_delay, topology_file, flow_file, trace_file, trace_output_file, dir;
 std::string fct_output_file = "fct.txt";
 std::string pfc_output_file = "pfc.txt";
 
@@ -78,12 +79,17 @@ uint32_t enable_trace = 1;
 
 uint32_t buffer_size = 16;
 
-uint32_t qlen_dump_interval = 1000000, qlen_mon_interval = 100;
+uint32_t qlen_dump_interval = 100000000, qlen_mon_interval = 100;
 uint64_t qlen_mon_start = 2000000000, qlen_mon_end = 2100000000;
 string qlen_mon_file;
 
 unordered_map<uint64_t, uint32_t> rate2kmax, rate2kmin;
 unordered_map<uint64_t, double> rate2pmax;
+
+set<int> agent_nodes;
+set<int> no_cc_nodes;
+set<int> pfcin_nodes;
+uint32_t agent_threshold;
 
 /************************************************
  * Runtime varibles
@@ -439,6 +445,13 @@ int main(int argc, char *argv[])
 				else
 					std::cout << "L2_BACK_TO_ZERO\t\t\t" << "No" << "\n";
 			}
+			else if (key.compare("DIR") == 0)
+			{
+				std::string v;
+				conf >> v;
+				dir = v;
+				std::cout << "DIR\t\t\t" << dir << "\n";
+			}
 			else if (key.compare("TOPOLOGY_FILE") == 0)
 			{
 				std::string v;
@@ -650,6 +663,42 @@ int main(int argc, char *argv[])
 			}else if (key.compare("PINT_PROB") == 0){
 				conf >> pint_prob;
 				std::cout << "PINT_PROB\t\t\t" << pint_prob << '\n';
+			}else if (key.compare("PFC_INJECTION_NODE") == 0){
+				int n_k ;
+				conf >> n_k;
+				std::cout << "PFC_INJECTION_NODE\t\t";
+				for (int i = 0; i < n_k; i++){
+					int node;
+					conf >> node;
+					pfcin_nodes.insert(node);
+					std::cout << ' ' << node;
+				}
+				std::cout<<'\n';
+			}else if (key.compare("AGENT_NODE") == 0){
+				int n_k ;
+				conf >> n_k;
+				std::cout << "AGENT_NODE\t\t\t";
+				for (int i = 0; i < n_k; i++){
+					int node;
+					conf >> node;
+					agent_nodes.insert(node);
+					std::cout << ' ' << node;
+				}
+				std::cout<<'\n';
+			}else if (key.compare("AGENT_THRESHOLD") == 0){
+				conf >> agent_threshold;
+				std::cout << "AGENT_THRESHOLD\t\t\t" << agent_threshold << '\n';
+			}else if (key.compare("NO_CC_NODE") == 0){
+				int n_k ;
+				conf >> n_k;
+				std::cout << "NO_CC_NODE\t\t\t";
+				for (int i = 0; i < n_k; i++){
+					int node;
+					conf >> node;
+					no_cc_nodes.insert(node);
+					std::cout << ' ' << node;
+				}
+				std::cout<<'\n';
 			}
 			fflush(stdout);
 		}
@@ -679,7 +728,8 @@ int main(int argc, char *argv[])
 	else if (cc_mode == 10) // hpcc-pint
 		IntHeader::mode = IntHeader::PINT;
 	else // others, no extra header
-		IntHeader::mode = IntHeader::NONE;
+		// IntHeader::mode = IntHeader::NONE;
+		IntHeader::mode = IntHeader::TS;//RDMA NPA
 
 	// Set Pint
 	if (cc_mode == 10){
@@ -848,13 +898,12 @@ int main(int argc, char *argv[])
 			sw->m_mmu->node_id = sw->GetId();
 
 			//RDMA NPA detect temp
-			char ingress_path[100];
-			char egress_path[100];
-			sprintf(ingress_path, "/home/guest/lx/High-Precision-Congestion-Control/simulation/ingress_%d.txt", i);
-			sprintf(egress_path, "/home/guest/lx/High-Precision-Congestion-Control/simulation/egress_%d.txt", i);
-			sw->fp_ingress = fopen(ingress_path, "w");
-			sw->fp_egress = fopen(egress_path, "w");
-
+			std::string telemetry_path = "/telemetry_" + std::to_string(i) + ".txt";
+			telemetry_path = dir + telemetry_path;
+			sw->fp_telemetry = fopen(telemetry_path.c_str(), "w");
+			std::string queue_path = "/queue_" + std::to_string(i) + ".txt";
+			queue_path = dir + queue_path;
+			sw->fp_queue = fopen(queue_path.c_str(), "w");
 		}
 	}
 
@@ -890,6 +939,19 @@ int main(int argc, char *argv[])
 			rdmaHw->SetAttribute("RateBound", BooleanValue(rate_bound));
 			rdmaHw->SetAttribute("DctcpRateAI", DataRateValue(DataRate(dctcp_rate_ai)));
 			rdmaHw->SetPintSmplThresh(pint_prob);
+
+			// RDMA NPA
+			rdmaHw->m_agent_threshold = agent_threshold;
+			if(agent_nodes.find(i) != agent_nodes.end())
+				rdmaHw->m_agent_flag = true;
+			else
+				rdmaHw->m_agent_flag = false;
+			if(pfcin_nodes.find(i) != pfcin_nodes.end())
+				rdmaHw->m_pfc_injection_flag = true;
+			else
+				rdmaHw->m_pfc_injection_flag = false;
+			if(no_cc_nodes.find(i) != no_cc_nodes.end())
+				rdmaHw->SetAttribute("CcMode", UintegerValue(0));
 			// create and install RdmaDriver
 			Ptr<RdmaDriver> rdma = CreateObject<RdmaDriver>();
 			Ptr<Node> node = n.Get(i);
@@ -965,12 +1027,8 @@ int main(int argc, char *argv[])
 	}
 
 	FILE *trace_output = fopen(trace_output_file.c_str(), "w");
-	if (enable_trace){
+	if (enable_trace)
 		qbb.EnableTracing(trace_output, trace_nodes);
-		// AsciiTraceHelper ascii;
-		// qbb.EnableAsciiAll(ascii.CreateFileStream("a.tr"));
-		// qbb.EnablePcapAll("a.pcap");
-	}
 
 	// dump link speed to trace file
 	{

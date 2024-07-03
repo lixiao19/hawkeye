@@ -134,21 +134,25 @@ public:
 
     //RDMA NPA Header TODO
     struct {
-      uint32_t epochID;
-      uint32_t flowRate;
-      uint8_t congestionPort : 7;
-      uint8_t pfcOff : 1;
+      // uint32_t epochID;
+      // uint32_t flowRate;
+      // uint8_t congestionPort : 7;
+      // uint8_t pfcOff : 1;
 
-      uint32_t lastTimeStep;
+      // uint32_t lastTimeStep;
+      uint32_t seq;
+      uint32_t eventID;
     } signal; //l3Port = 0xFB
 
     struct {
-      struct
-      {
-        uint8_t epochID : 7;
-        uint8_t pfcOff : 1;
-        uint32_t lastTimeStep;
-      } portTelemetryData[257];
+      // struct
+      // {
+      //   uint8_t epochID : 7;
+      //   uint8_t pfcOff : 1;
+      //   uint32_t lastTimeStep;
+      // } portTelemetryData[257];
+      uint32_t seq;
+      uint32_t eventID;
     } polling; //l3Port = 0xFA
     
   };
