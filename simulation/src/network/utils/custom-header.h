@@ -153,6 +153,7 @@ public:
       // } portTelemetryData[257];
       uint32_t seq;
       uint32_t eventID;
+      uint16_t sport, dport;
     } polling; //l3Port = 0xFA
     
   };

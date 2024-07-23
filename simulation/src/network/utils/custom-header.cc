@@ -104,7 +104,7 @@ uint32_t CustomHeader::GetSerializedSize (void) const{
 			len += 8;	//TODO signal
 		else if (l3Prot == 0xFA)
 			// len += 5 * 257;	//TODO polling
-			len += 8;
+			len += 12;
 	}
 	return len;
 }
@@ -198,6 +198,8 @@ void CustomHeader::Serialize (Buffer::Iterator start) const{
 	  	//   }
 		i.WriteU32(polling.seq);
 		i.WriteU32(polling.eventID);
+		i.WriteU16(polling.sport);
+		i.WriteU16(polling.dport);
 	  }
   }
 }
@@ -358,6 +360,8 @@ CustomHeader::Deserialize (Buffer::Iterator start)
 		//   l4Size = 5 * 257;
 		polling.seq = i.ReadU32();
 		polling.eventID = i.ReadU32();
+		polling.sport = i.ReadU16();
+		polling.dport = i.ReadU16();
 		l4Size = 8;
 	  }
   }

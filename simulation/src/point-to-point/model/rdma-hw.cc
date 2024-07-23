@@ -453,7 +453,7 @@ int RdmaHw::ReceiveAck(Ptr<Packet> p, CustomHeader &ch){
 	if(m_agent_flag){
 		uint64_t rtt = Simulator::Now().GetTimeStep() - ch.ack.ih.ts;
 		if(rtt > m_agent_threshold * 1000){
-			printf("%lld, rtt %lld\n",Simulator::Now().GetTimeStep(), rtt);
+			printf("%lld, node%d, rtt %lld\n",Simulator::Now().GetTimeStep(), m_node->GetId(), rtt);
 		}
 	}
 	// 	uint64_t rtt = Simulator::Now().GetTimeStep() - ch.ack.ih.ts;
@@ -633,6 +633,8 @@ void ScheduleAckClock(uint64_t seq, Ptr<RdmaQueuePair> qp, Ptr<QbbNetDevice> dev
 		pollingHdr.l3Prot = 0xFA;
 		pollingHdr.polling.seq = seq;
 		pollingHdr.polling.eventID = qp->npa.m_eventID++;
+		pollingHdr.polling.sport = qp->sport;
+		pollingHdr.polling.dport = qp->dport;
 		p->AddHeader(pollingHdr);
 		Ipv4Header head;
 		head.SetDestination(Ipv4Address(qp->dip));

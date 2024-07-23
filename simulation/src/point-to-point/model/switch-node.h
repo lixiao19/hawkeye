@@ -29,11 +29,11 @@ class SwitchNode : public Node{
 
 	// RDMA NPA
 	static const uint32_t flowHashSeed = 0x233;	// Seed for flow hash
-	static const uint32_t flowEntryNum = (1 << 10);	// Number of flowTelemetryData entries
-	static const uint32_t epoch = 1000000;	// 
+	static const uint32_t flowEntryNum = (1 << 12);	// Number of flowTelemetryData entries
+	static const uint32_t epochTime = 1000000;	// 
 	static const uint32_t epochNum = 2;	//
 	static const uint32_t egressThreshold = 64 * 1024;	// signal threshold??
-	static const uint32_t rateThreshold = 1024 * 1024 * 1024 * epoch / 1000000000 / 8;	// rate threshold??	1Gbps
+	static const uint32_t rateThreshold = 1024 * 1024 * 1024 * epochTime / 1000000000 / 8;	// rate threshold??	1Gbps
 	// static const uint32_t pausedPacketThreshold = 10;	// pfc paused packet threshold
 	static const uint32_t portToPortSlot = 5;	// port to port bytes slot
 	uint64_t m_lastSignalEpoch;	// last signal time

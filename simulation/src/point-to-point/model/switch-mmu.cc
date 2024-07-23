@@ -23,7 +23,7 @@ namespace ns3 {
 
 	SwitchMmu::SwitchMmu(void){
 		buffer_size = 12 * 1024 * 1024;
-		reserve = 8 * 1024;
+		reserve = 4 * 1024;
 		resume_offset = 3 * 1024;
 
 		// headroom
@@ -51,15 +51,15 @@ namespace ns3 {
 	}
 	void SwitchMmu::UpdateIngressAdmission(uint32_t port, uint32_t qIndex, uint32_t psize){
 		uint32_t new_bytes = ingress_bytes[port][qIndex] + psize;
-		if (new_bytes <= reserve){
+		if (new_bytes <= (reserve << port_reserve_shift[port])){
 			ingress_bytes[port][qIndex] += psize;
 		}else {
 			uint32_t thresh = GetPfcThreshold(port);
-			if (new_bytes - reserve > thresh){
+			if (new_bytes - (reserve << port_reserve_shift[port]) > thresh){
 				hdrm_bytes[port][qIndex] += psize;
 			}else {
 				ingress_bytes[port][qIndex] += psize;
-				shared_used_bytes += std::min(psize, new_bytes - reserve);
+				shared_used_bytes += std::min(psize, new_bytes - (reserve << port_reserve_shift[port]));
 			}
 		}
 
@@ -79,7 +79,7 @@ namespace ns3 {
 	}
 	void SwitchMmu::RemoveFromIngressAdmission(uint32_t port, uint32_t qIndex, uint32_t psize){
 		uint32_t from_hdrm = std::min(hdrm_bytes[port][qIndex], psize);
-		uint32_t from_shared = std::min(psize - from_hdrm, ingress_bytes[port][qIndex] > reserve ? ingress_bytes[port][qIndex] - reserve : 0);
+		uint32_t from_shared = std::min(psize - from_hdrm, ingress_bytes[port][qIndex] > (reserve << port_reserve_shift[port]) ? ingress_bytes[port][qIndex] - (reserve << port_reserve_shift[port]) : 0);
 		hdrm_bytes[port][qIndex] -= from_hdrm;
 		ingress_bytes[port][qIndex] -= psize - from_hdrm;
 		shared_used_bytes -= from_shared;
@@ -105,6 +105,7 @@ namespace ns3 {
 			return false;
 		uint32_t shared_used = GetSharedUsed(port, qIndex);
 		return hdrm_bytes[port][qIndex] == 0 && (shared_used == 0 || shared_used + resume_offset <= GetPfcThreshold(port));
+		return hdrm_bytes[port][qIndex] == 0 && ingress_bytes[port][qIndex] <= (reserve << port_reserve_shift[port]) * 0.6;
 	}
 	void SwitchMmu::SetPause(uint32_t port, uint32_t qIndex){
 		paused[port][qIndex] = true;
@@ -114,13 +115,14 @@ namespace ns3 {
 	}
 
 	uint32_t SwitchMmu::GetPfcThreshold(uint32_t port){
-		// return (buffer_size - total_hdrm - total_rsrv - shared_used_bytes) >> pfc_a_shift[port];
+		return (buffer_size - total_hdrm - total_rsrv - shared_used_bytes) >> pfc_a_shift[port];
 		// TODO:?
-		return reserve << 2;
+		// return (reserve << port_reserve_shift[port]) << 2;
+		return 1;
 	}
 	uint32_t SwitchMmu::GetSharedUsed(uint32_t port, uint32_t qIndex){
 		uint32_t used = ingress_bytes[port][qIndex];
-		return used > reserve ? used - reserve : 0;
+		return used > (reserve << port_reserve_shift[port]) ? used - (reserve << port_reserve_shift[port]) : 0;
 	}
 	bool SwitchMmu::ShouldSendCN(uint32_t ifindex, uint32_t qIndex){
 		if (qIndex == 0)
@@ -147,7 +149,7 @@ namespace ns3 {
 		total_rsrv = 0;
 		for (uint32_t i = 1; i <= n_port; i++){
 			total_hdrm += headroom[i];
-			total_rsrv += reserve;
+			total_rsrv += (reserve << port_reserve_shift[i]);
 		}
 	}
 	void SwitchMmu::ConfigBufferSize(uint32_t size){
