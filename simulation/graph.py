@@ -3,11 +3,11 @@ import os
 import matplotlib.pyplot as plt
 import networkx as nx
 
-
 dir = sys.argv[1]
 
 switch_dict = {}
 
+#遍历每个switch的telemetry文件，生成各个switch上的graph
 for swicth_id in range(128, 136):
     f = open(dir+"/telemetry_"+str(swicth_id)+".txt", 'r')
     lines = f.readlines()
@@ -25,45 +25,8 @@ for swicth_id in range(128, 136):
     porttelemetry_last = {}
     trafficmeter = {}
 
-
+    # 模拟队列，计算流之间waitfor关系和degree
     def simulate_queue():
-        global flows, pktnums, pausenums, queuedepths
-        flownum = len(flows)
-        ptrs = [0] * flownum
-        pkt_list = []
-        
-        while True:
-            rela_ptrs = [ ptr/pktnum for ptr, pktnum in zip(ptrs, pktnums)]
-            if(min(rela_ptrs) >= 1):
-                break
-            max_idx = rela_ptrs.index(min(rela_ptrs))
-            ptrs[max_idx] += 1
-            pkt_list.append(max_idx)
-
-        weights = [0] * flownum
-        for pkt_id in range(len(pkt_list)):
-            queuedepth = queuedepths[pkt_list[pkt_id]]
-            for i in range(1, queuedepth + 1):
-                if pkt_id - i < 0:
-                    break
-                if pkt_list[pkt_id - i] != pkt_list[pkt_id]:
-                    weights[pkt_list[pkt_id - i]] += 1
-        weights = [weight * (pktnum - pausenum) / pktnum for weight, pktnum, pausenum in zip(weights, pktnums, pausenums)]
-        # for flow_id in range(flownum):
-        #     if sum(pktnums) - pktnums[flow_id] > 0:
-        #         weights[flow_id] = weights[flow_id] / (sum(pktnums) - pktnums[flow_id])
-        #     else:
-        #         weights[flow_id] = 0
-        # weights = [weight / sum(pktnums) for weight in weights]
-        # print(flows)
-        # print(weights)
-        print(dict(zip(flows, weights)))
-        print("flow paused:")
-        print(dict(zip(flows, pausenums)))
-        # print()
-
-
-    def simulate_queue_spidermon():
         global flows, pktnums, pausenums, queuedepths
         flownum = len(flows)
         if flownum == 0:
@@ -72,12 +35,14 @@ for swicth_id in range(128, 136):
         pkt_list = []
         pkt_waitfor = []
         degree = {}
+        # 初始化degree和waitfor
         for flow_id in range(flownum):
             degree[flows[flow_id]] = 0
             pkt_waitfor.append([])
             for flow_id1 in range(flownum):
                 pkt_waitfor[flow_id].append(0)
         
+        #模拟pkt_list队列，每个元素为流id
         while True:
             rela_ptrs = [ ptr/pktnum for ptr, pktnum in zip(ptrs, pktnums)]
             if(min(rela_ptrs) >= 1):
@@ -86,7 +51,7 @@ for swicth_id in range(128, 136):
             ptrs[max_idx] += 1
             pkt_list.append(max_idx)
 
-
+        #计算流之间的waitfor关系
         for pkt_id in range(len(pkt_list)):
             queuedepth = queuedepths[pkt_list[pkt_id]]
             for i in range(1, queuedepth + 1):
@@ -94,67 +59,22 @@ for swicth_id in range(128, 136):
                     break
                 pkt_waitfor[pkt_list[pkt_id]][pkt_list[pkt_id - i]] += 1
 
-
-        # weights = [weight * (pktnum - pausenum) / pktnum for weight, pktnum, pausenum in zip(weights, pktnums, pausenums)]
-
-        # print(pkt_waitfor)
-        # print("flow paused:")
-        # print(dict(zip(flows, pausenums)))
-
-
+        # 计算waitfor平均值
         for flow_idx in range(flownum):
             for flow_idx1 in range(flownum):
-                # pkt_waitfor[flow_idx][flow_idx1] = pkt_waitfor[flow_idx][flow_idx1] / pktnums[flow_idx]
                 pkt_waitfor[flow_idx][flow_idx1] = round(pkt_waitfor[flow_idx][flow_idx1] / pktnums[flow_idx], 1)
-
-        # print(pkt_waitfor)
         pkt_waitfor = [dict(zip(flows, pkt_waitfor[flow_idx])) for flow_idx in range(flownum)]
-        # print(dict(zip(flows, pkt_waitfor)))
         pkt_waitfor = dict(zip(flows, pkt_waitfor))
 
-
+        #计算degree
         for flow in flows:
             for flow1 in flows:
                 degree[flow] -= pkt_waitfor[flow][flow1]
                 degree[flow1] += pkt_waitfor[flow][flow1]
 
-        # print(pkt_waitfor)
-        # print(degree)
         return {"waitfor":pkt_waitfor,"degree":degree}
 
 
-        # G = nx.DiGraph()
-        # for node, edges in pkt_waitfor.items():
-        #     for edge, weight in edges.items():
-        #         G.add_edge(node, edge, weight=weight)
-
-
-        # # 计算每个节点的入边权重之和减去出边权重之和
-        # node_labels = {}
-        # for node in G.nodes():
-        #     in_weight_sum = sum(weight for eg, edge, weight in G.in_edges(node, data='weight'))
-        #     out_weight_sum = sum(weight for eg, edge, weight in G.out_edges(node, data='weight'))
-        #     node_labels[node] = f'flow {node[4:5]}:{round(in_weight_sum - out_weight_sum, 1)}'
-
-        # # 绘制图
-        # pos = nx.spring_layout(G)
-        # nx.draw(G, pos, node_color='skyblue', node_size=1500, edge_color='gray', 
-        #         connectionstyle='arc3, rad = 0.1')
-
-        # # 添加节点的标签
-        # nx.draw_networkx_labels(G, pos, labels=node_labels, font_size=12, font_color='black', font_weight='bold')
-
-        # # 添加边的权重标签
-        # edge_labels = nx.get_edge_attributes(G, 'weight')
-        # nx.draw_networkx_edge_labels(G, pos, edge_labels=edge_labels, label_pos=0.3, font_color='red')
-
-
-        # # 显示图
-        # if flownum > 10:
-        #     plt.savefig("queue_graph.png")
-
-
-    # switch_dict[str(swicth_id)]
         
     teleflag = False
     last = False
@@ -162,11 +82,14 @@ for swicth_id in range(128, 136):
     time = "0"
     port = 0
     epoch = "now"
+    #解析Telemetry文件
     for line_idx in range(len(lines)):
         line = lines[line_idx]
+        
         if line.startswith("time"):
             new_time = line.split()[1]
             if new_time not in switch_dict[str(swicth_id)].keys():
+                # 计算port到port的边权重。假设上游被暂停的包数量为100
                 if int(time) > 0 and switch_dict[str(swicth_id)][time]["now"] != {}:
                     for key in porttelemetry.keys():
                         porttelemetry[key] = porttelemetry[key] * trafficmeter[key] / sum(trafficmeter.values()) * 100
@@ -180,6 +103,7 @@ for swicth_id in range(128, 136):
                 trafficmeter = {}
                 switch_dict[str(swicth_id)][new_time] = {"now":{},"last":{}}
                 time = new_time
+                
         if line.startswith("polling"):
             polling = True
             continue
@@ -187,26 +111,21 @@ for swicth_id in range(128, 136):
             polling = False
             continue
         if line.startswith("epoch"):
-            # print()
-            # print(line[:-1]+":")
             epoch = "now"
             last = False
             continue
         if line.startswith("last"):
-            # print()
-            # print(line[:-1]+":")
             epoch = "last"
             last = True
             continue
         if polling:
             continue
         if last:
-            # continue
             pass
+        
         if teleflag and line == '\n':
             teleflag = False
-            # simulate_queue()
-            degrees = simulate_queue_spidermon()
+            degrees = simulate_queue()
             if degrees is not None:
                 switch_dict[str(swicth_id)][time][epoch][port] = degrees
             flows = []
@@ -214,32 +133,25 @@ for swicth_id in range(128, 136):
             pausenums = []
             queuedepths = []
             continue
+
         if line.startswith("flow telemetry data for port"):
-            # print(line[:-1]+":")
             port = line.split()[-1]
             teleflag = True
             continue
         if line.startswith("port telemetry data for port"):
-            # print(line[:-1]+":")
             port = line.split()[-1]
             if not last:
                 if lines[line_idx+2].split()[2] == "0":
-                    # print("0")
                     porttelemetry[line[:-1].split()[-1]] = 0
                 else:
-                    # print(int(lines[line_idx+2].split()[0])/int(lines[line_idx+2].split()[2]))
                     porttelemetry[line[:-1].split()[-1]] = int(lines[line_idx+2].split()[0])/int(lines[line_idx+2].split()[2])
             else:
                 if lines[line_idx+2].split()[2] == "0":
-                    # print("0")
                     porttelemetry_last[line[:-1].split()[-1]] = 0
                 else:
-                    # print(int(lines[line_idx+2].split()[0])/int(lines[line_idx+2].split()[2]))
                     porttelemetry_last[line[:-1].split()[-1]] = int(lines[line_idx+2].split()[0])/int(lines[line_idx+2].split()[2])
             continue
         if line.startswith("traffic meter form port"):
-            # print(line[:-1]+":")
-            # print(lines[line_idx+2][:-1])
             trafficmeter[line[:-1].split()[7]] = int(lines[line_idx+2][:-1])
             continue
         if line.startswith("flowIdx srcIp dstIp srcPort dstPort protocol"):
@@ -251,7 +163,7 @@ for swicth_id in range(128, 136):
             queuedepths.append(int(int(line.split()[9]) / (int(line.split()[8])-int(line.split()[10]))))
 
 
-
+# 过滤掉空表项
 for switch in switch_dict.keys():
     time_list = list(switch_dict[switch].keys())
     for time in time_list:
@@ -259,16 +171,8 @@ for switch in switch_dict.keys():
             switch_dict[switch].pop(time)
 print(switch_dict)
 
-#将switch_dict以json格式存到all.json文件中
+
 import json
 with open(dir+'/all.json', 'w') as f:
     json.dump(switch_dict, f)
-
-    # print(porttelemetry)
-    # print(trafficmeter)
-    # print(sum(trafficmeter.values()))
-    # for key in porttelemetry.keys():
-    #     porttelemetry[key] = porttelemetry[key] * trafficmeter[key] / sum(trafficmeter.values()) * 100
-
-    # print(porttelemetry)
 
