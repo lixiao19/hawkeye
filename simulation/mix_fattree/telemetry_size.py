@@ -1,7 +1,7 @@
 
 
 PORT_ENTRY_SIZE = 12
-FLOW_ENTRY_SIZE = 200
+FLOW_ENTRY_SIZE = 25
 PORT_METER_ENTRY_SIZE = 4
 
 port_telemetry_size = 0
@@ -14,12 +14,15 @@ for i in range(128, 148):
     with open("data/telemetry_"+str(i)+".txt", 'r') as f:
         lines = f.readlines()
         lines.append("\n")
-        for line in lines:
+        for line_idx in range(len(lines)):
+            line = lines[line_idx]
             if line.startswith("port telemetry data"):
-                port_telemetry_size += PORT_ENTRY_SIZE
+                if lines[line_idx+2].split()[0] != "0" or lines[line_idx+2].split()[1] != "0" or lines[line_idx+2].split()[2] != "0":
+                    port_telemetry_size += PORT_ENTRY_SIZE
             if line.startswith("portToPortBytes"):
-                port_meter_size += PORT_METER_ENTRY_SIZE
-            if len(line.split()) == 11:
+                if lines[line_idx+1].split()[0] != "0":
+                    port_meter_size += PORT_METER_ENTRY_SIZE
+            if len(line.split()) == 11 and line.split()[0] != "flowIdx":
                 flow_telemetry_size += FLOW_ENTRY_SIZE
 
 

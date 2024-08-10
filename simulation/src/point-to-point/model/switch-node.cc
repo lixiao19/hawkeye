@@ -82,6 +82,8 @@ SwitchNode::SwitchNode(){
 	m_slotIdx = 0;
 	m_lastSignalEpoch = 0;
 	m_lastEventID = 0;
+	m_totalPktNum = 0;
+	// epochTime = 1000000;
 }
 
 int SwitchNode::GetOutDev(Ptr<const Packet> p, CustomHeader &ch){
@@ -228,7 +230,7 @@ void SwitchNode::SendToDev(Ptr<Packet>p, CustomHeader &ch){
 		if(event_id > m_lastEventID){
 			m_lastEventID = event_id;
 		}
-		if(m_portTelemetryData[GetEpochIdx()][idx].pfcPausedPacketNum > 0){
+		if(m_portTelemetryData[GetEpochIdx()][idx].pfcPausedPacketNum > 0 || m_portTelemetryData[(GetEpochIdx() + 1) % epochNum][idx].pfcPausedPacketNum > 0){
 			DynamicCast<QbbNetDevice>(m_devices[idx])-> SendSignal(event_id);
 		}
 		int epoch = GetEpochIdx();
@@ -309,6 +311,7 @@ void SwitchNode::SendToDev(Ptr<Packet>p, CustomHeader &ch){
 		p->PeekPacketTag(t);
 		uint32_t inDev = t.GetFlowId();
 		if (qIndex != 0){ //not highest priority
+			m_totalPktNum++;
 			if (m_mmu->CheckIngressAdmission(inDev, qIndex, p->GetSize()) && m_mmu->CheckEgressAdmission(idx, qIndex, p->GetSize())){			// Admission control
 				if(Simulator::Now().GetTimeStep() > 2009999900 && Simulator::Now().GetTimeStep() < 2010300000){
 					// printf("sw node update%d %lld\n", m_id, Simulator::Now().GetTimeStep());	
@@ -371,12 +374,14 @@ void SwitchNode::SendToDev(Ptr<Packet>p, CustomHeader &ch){
 				if(seq > entry.maxSeq){
 					entry.maxSeq = seq;
 				}
-				entry.packetNum++;
-				if(DynamicCast<QbbNetDevice>(m_devices[idx])->GetEgressPaused(qIndex)){
-					entry.pfcPausedPacketNum++;
-				}else{
-					entry.enqQdepth += m_mmu->egress_queue_length[idx][qIndex] - 1;
-				}
+				// if(m_mmu->egress_queue_length[idx][qIndex]>10){
+					entry.packetNum++;
+					if(DynamicCast<QbbNetDevice>(m_devices[idx])->GetEgressPaused(qIndex)){
+						entry.pfcPausedPacketNum++;
+					}else{
+						entry.enqQdepth += m_mmu->egress_queue_length[idx][qIndex] - 1;
+					}
+				// }
 				entry.lastTimeStep = Simulator::Now().GetTimeStep();
 			} else{
 				entry.flowTuple = fiveTuple;

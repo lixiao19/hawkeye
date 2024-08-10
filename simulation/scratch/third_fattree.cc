@@ -90,6 +90,7 @@ set<int> agent_nodes;
 set<int> no_cc_nodes;
 set<int> pfcin_nodes;
 uint32_t agent_threshold;
+uint32_t epoch_time = 0;
 
 /************************************************
  * Runtime varibles
@@ -687,6 +688,9 @@ int main(int argc, char *argv[])
 			}else if (key.compare("AGENT_THRESHOLD") == 0){
 				conf >> agent_threshold;
 				std::cout << "AGENT_THRESHOLD\t\t\t" << agent_threshold << '\n';
+			}else if (key.compare("EPOCH_TIME") == 0){
+				conf >> epoch_time;
+				std::cout << "EPOCH_TIME\t\t\t" << epoch_time << '\n';
 			}else if (key.compare("NO_CC_NODE") == 0){
 				int n_k ;
 				conf >> n_k;
@@ -905,6 +909,13 @@ int main(int argc, char *argv[])
 			std::string queue_path = "/queue_" + std::to_string(i) + ".txt";
 			queue_path = dir + queue_path;
 			sw->fp_queue = fopen(queue_path.c_str(), "w");
+
+			if(ack_high_prio)
+				sw->SetAttribute("AckHighPrio", UintegerValue(1));
+			else
+				sw->SetAttribute("AckHighPrio", UintegerValue(0));
+			if(epoch_time > 0)
+				sw->epochTime = epoch_time;
 		}
 	}
 

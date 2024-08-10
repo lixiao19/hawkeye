@@ -26,14 +26,17 @@ class SwitchNode : public Node{
 	uint64_t m_lastPktTs[pCnt]; // ns
 	double m_u[pCnt];
 
+	// NetSight
+	uint32_t m_totalPktNum;
 
 	// RDMA NPA
 	static const uint32_t flowHashSeed = 0x233;	// Seed for flow hash
 	static const uint32_t flowEntryNum = (1 << 12);	// Number of flowTelemetryData entries
-	static const uint32_t epochTime = 1000000;	// 
+	// static const uint32_t epochTime = 1000000;	// 
 	static const uint32_t epochNum = 2;	//
 	static const uint32_t egressThreshold = 64 * 1024;	// signal threshold??
-	static const uint32_t rateThreshold = 1024 * 1024 * 1024 * epochTime / 1000000000 / 8;	// rate threshold??	1Gbps
+	// static const uint32_t rateThreshold = 1024 * 1024 * 1024 * epochTime / 1000000000 / 8;	// rate threshold??	1Gbps
+	static const uint32_t rateThreshold = 10000;
 	// static const uint32_t pausedPacketThreshold = 10;	// pfc paused packet threshold
 	static const uint32_t portToPortSlot = 5;	// port to port bytes slot
 	uint64_t m_lastSignalEpoch;	// last signal time
@@ -95,7 +98,7 @@ private:
 	void CheckAndSendResume(uint32_t inDev, uint32_t qIndex);
 	// RDMA NPA
 	static uint32_t FiveTupleHash(const FiveTuple &fiveTuple);
-	static uint32_t GetEpochIdx();
+	uint32_t GetEpochIdx();
 	void CheckAndSendSignal(uint32_t outDev, uint32_t qIndex);
 
 public:
@@ -118,6 +121,7 @@ public:
 	FILE *fp_queue = NULL;
 	// FILE *fp_ingress = NULL;
 	// FILE *fp_egress = NULL;
+	uint32_t epochTime = 1000000;
 };
 
 } /* namespace ns3 */
