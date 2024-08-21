@@ -14,8 +14,8 @@ file_list = ["a"]
 
 #依次读取每个文件并解析为json格式
 for file in file_list:
-    # with open("data_"+file+".json") as f:
-    with open("all.json") as f:
+    with open("data_result/data_"+file+".json") as f:
+    # with open("all.json") as f:
         data = f.read()
         data = json.loads(data)
     true = 0

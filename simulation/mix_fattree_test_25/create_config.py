@@ -8,6 +8,13 @@ file = open("config_tp.txt", "r")
 lines = file.readlines()
 file.close()
 
+if not os.path.exists("data"):
+    os.makedirs("data")
+if not os.path.exists("data_result"):
+    os.makedirs("data_result")
+if not os.path.exists("config"):
+    os.makedirs("config")
+
 for threshold in threshold_list:
     for epoch_time in epoch_time_list:
         config_file = open("config_"+threshold+"us_"+epoch_time+"us.txt", "w")

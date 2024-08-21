@@ -1,12 +1,18 @@
 import os
 
 threshold_list = ["40", "50", "60", "70", "80", "100"]
-# threshold_list = ["50"]
 epoch_time_list = ["50", "100", "150", "200", "300", "500", "1000"]
 
 file = open("config_tp.txt", "r")
 lines = file.readlines()
 file.close()
+
+if not os.path.exists("data"):
+    os.makedirs("data")
+if not os.path.exists("data_result"):
+    os.makedirs("data_result")
+if not os.path.exists("config"):
+    os.makedirs("config")
 
 for threshold in threshold_list:
     for epoch_time in epoch_time_list:
