@@ -11,6 +11,7 @@ switch_dict = {}
 for swicth_id in range(128, 136):
     f = open(dir+"/telemetry_"+str(swicth_id)+".txt", 'r')
     lines = f.readlines()
+    lines.append("\n")
     lines.append("time 9999999999\n")
     lines.append("\n")
     f.close()
@@ -72,7 +73,8 @@ for swicth_id in range(128, 136):
                 degree[flow] -= pkt_waitfor[flow][flow1]
                 degree[flow1] += pkt_waitfor[flow][flow1]
 
-        return {"waitfor":pkt_waitfor,"degree":degree}
+        # return {"waitfor":pkt_waitfor,"degree":degree}
+        return {"degree":degree}
 
 
         
@@ -98,6 +100,18 @@ for swicth_id in range(128, 136):
                     for key in porttelemetry_last.keys():
                         porttelemetry_last[key] = porttelemetry_last[key] * trafficmeter[key] / sum(trafficmeter.values()) * 100
                     switch_dict[str(swicth_id)][time]["last"]["porttelemetry"] = porttelemetry_last
+
+                if int(time) > 0 and switch_dict[str(swicth_id)][time]["now"] != {}:
+                    max_key = max(switch_dict[str(swicth_id)][time]["now"]["porttelemetry"], key=switch_dict[str(swicth_id)][time]["now"]["porttelemetry"].get)
+                    # for key in list(switch_dict[str(swicth_id)][time]["now"].keys()):
+                    #     if key != max_key:
+                    #         switch_dict[str(swicth_id)][time]["now"].pop(key)
+                if int(time) > 0 and switch_dict[str(swicth_id)][time]["last"] != {}:            
+                    max_key = max(switch_dict[str(swicth_id)][time]["last"]["porttelemetry"], key=switch_dict[str(swicth_id)][time]["last"]["porttelemetry"].get)
+                    # for key in list(switch_dict[str(swicth_id)][time]["last"].keys()):
+                    #     if key != max_key:
+                    #         switch_dict[str(swicth_id)][time]["last"].pop(key)
+                
                 porttelemetry = {}
                 porttelemetry_last = {}
                 trafficmeter = {}

@@ -620,13 +620,13 @@ void ScheduleAckClock(uint64_t seq, Ptr<RdmaQueuePair> qp, Ptr<QbbNetDevice> dev
 
 	uint64_t interval = Simulator::Now().GetTimeStep() - qp->npa.m_lastPollingTime;
 	if(interval > 1000000){
-		qp->npa.m_maxRtt = 10001;
+		// qp->npa.m_maxRtt = 10001;
 		qp->npa.m_lastPollingTime = Simulator::Now().GetTimeStep();
-	}
-	// if (qp->npa.m_maxRtt > 10000 && (Simulator::Now().GetTimeStep() % 1000000 > 900000)){
-	if (qp->npa.m_maxRtt > 10000){
-		// printf("%lld, rtt %lld\n",Simulator::Now().GetTimeStep(), qp->npa.m_maxRtt);
-		qp->npa.m_maxRtt = 0;
+	// }
+	// // if (qp->npa.m_maxRtt > 10000 && (Simulator::Now().GetTimeStep() % 1000000 > 900000)){
+	// if (qp->npa.m_maxRtt > 10000){
+	// 	// printf("%lld, rtt %lld\n",Simulator::Now().GetTimeStep(), qp->npa.m_maxRtt);
+	// 	qp->npa.m_maxRtt = 0;
 
 		Ptr<Packet> p = Create<Packet>(0);
 		CustomHeader pollingHdr(CustomHeader::L4_Header);
@@ -655,7 +655,7 @@ void ScheduleAckClock(uint64_t seq, Ptr<RdmaQueuePair> qp, Ptr<QbbNetDevice> dev
 		dev->TriggerTransmit();
 	}
 
-	printf("seq %llu, %llu\n", seq, qp->snd_una);
+	// printf("seq %llu, %llu\n", seq, qp->snd_una);
 }
 
 Ptr<Packet> RdmaHw::GetNxtPacket(Ptr<RdmaQueuePair> qp){

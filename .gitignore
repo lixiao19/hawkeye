@@ -5,6 +5,17 @@ build/
 *.txt
 *.tr
 *.pcap
+*.json
+
+
+data/*
+run_test.sh
+!config.txt
+!config_tp.txt
+!flow.txt
+!simuflow.txt
+!topology.txt
+!trace.txt
 
 
 analysis/trace_reader

@@ -100,6 +100,7 @@ private:
 	static uint32_t FiveTupleHash(const FiveTuple &fiveTuple);
 	uint32_t GetEpochIdx();
 	void CheckAndSendSignal(uint32_t outDev, uint32_t qIndex);
+	void OutputTelemetry(uint32_t port, uint32_t inport, bool isSignal);
 
 public:
 	Ptr<SwitchMmu> m_mmu;
@@ -122,6 +123,9 @@ public:
 	// FILE *fp_ingress = NULL;
 	// FILE *fp_egress = NULL;
 	uint32_t epochTime = 1000000;
+
+	int64_t telemetry_time[20];
+	int telemetry_idx = 0;
 };
 
 } /* namespace ns3 */
