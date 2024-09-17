@@ -154,7 +154,6 @@ public:
 	//RDMA NPA
 	bool m_agent_flag;
 	int m_agent_threshold;
-	bool m_pfc_injection_flag;
 };
 
 } /* namespace ns3 */

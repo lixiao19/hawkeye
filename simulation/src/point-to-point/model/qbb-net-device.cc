@@ -427,11 +427,11 @@ namespace ns3 {
 	void QbbNetDevice::SendSignal(uint32_t eventID){
 		Ptr<Packet> p = Create<Packet>(0);
 
-		Ipv4Header ipv4h;  // Prepare IPv4 header
+		Ipv4Header ipv4h;
 		ipv4h.SetProtocol(0xFB);
 		ipv4h.SetSource(m_node->GetObject<Ipv4>()->GetAddress(m_ifIndex, 0).GetLocal());
 		ipv4h.SetDestination(Ipv4Address("255.255.255.255"));
-		ipv4h.SetPayloadSize(9);	//TODO : signal size
+		ipv4h.SetPayloadSize(9);
 		ipv4h.SetTtl(1);
 		ipv4h.SetIdentification(UniformVariable(0, 65536).GetValue());
 		p->AddHeader(ipv4h);
@@ -441,44 +441,11 @@ namespace ns3 {
 		p->PeekHeader(ch);
 		ch.headerType |= CustomHeader::L4_Header;
 		ch.signal.eventID = eventID;
-		// ch.signal.congestionPort = congestionPort;
-		// ch.signal.epochID = epoch;
-		// ch.signal.flowRate = rate;
-		// ch.signal.pfcOff = pfcOff;
-		// ch.signal.lastTimeStep = (uint32_t)(Simulator::Now().GetTimeStep() >> 5);
 		uint16_t temp;
 		ProcessHeader(p, temp);
 		p->RemoveHeader(ipv4h);
 		p->AddHeader(ch);
 		SwitchSend(0, p, ch);
-	}
-
-	void QbbNetDevice::SendPolling(uint32_t qIndex, PortTelemetryData* data, uint32_t pCnt){
-		// Ptr<Packet> p = Create<Packet>(0);
-
-		// Ipv4Header ipv4h;  // Prepare IPv4 header
-		// ipv4h.SetProtocol(0xFA);
-		// ipv4h.SetSource(m_node->GetObject<Ipv4>()->GetAddress(m_ifIndex, 0).GetLocal());
-		// ipv4h.SetDestination(Ipv4Address("255.255.255.255"));
-		// ipv4h.SetPayloadSize(5 * 257);	//TODO : polling size
-		// ipv4h.SetTtl(1);
-		// ipv4h.SetIdentification(UniformVariable(0, 65536).GetValue());
-		// p->AddHeader(ipv4h);
-		// AddHeader(p, 0x800);
-
-		// CustomHeader ch(CustomHeader::L2_Header | CustomHeader::L3_Header);
-		// p->PeekHeader(ch);
-		// ch.headerType |= CustomHeader::L4_Header;
-		// for(int idx = 0; idx < pCnt; idx++){
-		// 	ch.polling.portTelemetryData[idx].epochID = data[idx].epochID;
-		// 	ch.polling.portTelemetryData[idx].pfcOff = data[idx].pfcOff;
-		// 	ch.polling.portTelemetryData[idx].lastTimeStep = data[idx].lastTimeStep;
-		// }
-		// uint16_t temp;
-		// ProcessHeader(p, temp);
-		// p->RemoveHeader(ipv4h);
-		// p->AddHeader(ch);
-		// SwitchSend(0, p, ch);
 	}
 
 	bool

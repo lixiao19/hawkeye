@@ -88,7 +88,6 @@ unordered_map<uint64_t, double> rate2pmax;
 
 set<int> agent_nodes;
 set<int> no_cc_nodes;
-set<int> pfcin_nodes;
 uint32_t agent_threshold;
 uint32_t epoch_time = 0;
 
@@ -377,6 +376,7 @@ int main(int argc, char *argv[])
 			conf >> key;
 
 			//std::cout << conf.cur << "\n";
+
 			if (key.compare("ENABLE_QCN") == 0)
 			{
 				uint32_t v;
@@ -677,17 +677,6 @@ int main(int argc, char *argv[])
 			}else if (key.compare("PINT_PROB") == 0){
 				conf >> pint_prob;
 				std::cout << "PINT_PROB\t\t\t" << pint_prob << '\n';
-			}else if (key.compare("PFC_INJECTION_NODE") == 0){
-				int n_k ;
-				conf >> n_k;
-				std::cout << "PFC_INJECTION_NODE\t\t";
-				for (int i = 0; i < n_k; i++){
-					int node;
-					conf >> node;
-					pfcin_nodes.insert(node);
-					std::cout << ' ' << node;
-				}
-				std::cout<<'\n';
 			}else if (key.compare("AGENT_NODE") == 0){
 				int n_k ;
 				conf >> n_k;
@@ -745,8 +734,7 @@ int main(int argc, char *argv[])
 	else if (cc_mode == 10) // hpcc-pint
 		IntHeader::mode = IntHeader::PINT;
 	else // others, no extra header
-		// IntHeader::mode = IntHeader::NONE;
-		IntHeader::mode = IntHeader::TS;//RDMA NPA
+		IntHeader::mode = IntHeader::NONE;
 
 	// Set Pint
 	if (cc_mode == 10){
@@ -905,25 +893,19 @@ int main(int argc, char *argv[])
 
 				// set pfc alpha, proportional to link bw
 				sw->m_mmu->pfc_a_shift[j] = shift;
-				sw->m_mmu->port_reserve_shift[j] = 0;
 				while (rate > nic_rate && sw->m_mmu->pfc_a_shift[j] > 0){
-					// sw->m_mmu->pfc_a_shift[j]--;
 					rate /= 2;
-					// sw->m_mmu->port_reserve_shift[j]++;
 				}
 			}
 			sw->m_mmu->ConfigNPort(sw->GetNDevices()-1);
-			sw->m_mmu->ConfigBufferSize(buffer_size * 1024);
+			int add_device = 16 > sw->GetNDevices() ? 8 : 0;
+			sw->m_mmu->ConfigBufferSize(buffer_size * 1024 - add_device * 100 * 2000 / 8 * 3);
 			sw->m_mmu->node_id = sw->GetId();
 
 			//RDMA NPA detect temp
 			std::string telemetry_path = "/telemetry_" + std::to_string(i) + ".txt";
 			telemetry_path = dir + telemetry_path;
 			sw->fp_telemetry = fopen(telemetry_path.c_str(), "w");
-			std::string queue_path = "/queue_" + std::to_string(i) + ".txt";
-			queue_path = dir + queue_path;
-			sw->fp_queue = fopen(queue_path.c_str(), "w");
-
 			if(ack_high_prio)
 				sw->SetAttribute("AckHighPrio", UintegerValue(1));
 			else
@@ -972,10 +954,6 @@ int main(int argc, char *argv[])
 				rdmaHw->m_agent_flag = true;
 			else
 				rdmaHw->m_agent_flag = false;
-			if(pfcin_nodes.find(i) != pfcin_nodes.end())
-				rdmaHw->m_pfc_injection_flag = true;
-			else
-				rdmaHw->m_pfc_injection_flag = false;
 			if(no_cc_nodes.find(i) != no_cc_nodes.end())
 				rdmaHw->SetAttribute("CcMode", UintegerValue(0));
 			// create and install RdmaDriver

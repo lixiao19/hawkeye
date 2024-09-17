@@ -1,18 +1,18 @@
 /* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
 /*
-* This program is free software; you can redistribute it and/or modify
-* it under the terms of the GNU General Public License version 2 as
-* published by the Free Software Foundation;
-*
-* This program is distributed in the hope that it will be useful,
-* but WITHOUT ANY WARRANTY; without even the implied warranty of
-* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-* GNU General Public License for more details.
-*
-* You should have received a copy of the GNU General Public License
-* along with this program; if not, write to the Free Software
-* Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
-*/
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation;
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software
+ * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+ */
 
 #undef PGO_TRAINING
 #define PATH_TO_PGO_CONFIG "path_to_pgo_config"
@@ -21,7 +21,7 @@
 #include <fstream>
 #include <unordered_map>
 #include <set>
-#include <time.h> 
+#include <time.h>
 #include "ns3/core-module.h"
 #include "ns3/qbb-helper.h"
 #include "ns3/point-to-point-helper.h"
@@ -88,8 +88,8 @@ unordered_map<uint64_t, double> rate2pmax;
 
 set<int> agent_nodes;
 set<int> no_cc_nodes;
-set<int> pfcin_nodes;
 uint32_t agent_threshold;
+uint32_t epoch_time = 0;
 
 /************************************************
  * Runtime varibles
@@ -140,7 +140,7 @@ void ReadFlowInput(){
 }
 void ScheduleFlowInputs(){
 	while (flow_input.idx < flow_num && Seconds(flow_input.start_time) == Simulator::Now()){
-		uint32_t port = portNumder[flow_input.src][flow_input.dst]++; // get a new port number 
+		uint32_t port = portNumder[flow_input.src][flow_input.dst]++; // get a new port number
 		RdmaClientHelper clientHelper(flow_input.pg, serverAddress[flow_input.src], serverAddress[flow_input.dst], port, flow_input.dport, flow_input.maxPacketCount, has_win?(global_t==1?maxBdp:pairBdp[n.Get(flow_input.src)][n.Get(flow_input.dst)]):0, global_t==1?maxRtt:pairRtt[flow_input.src][flow_input.dst]);
 		ApplicationContainer appCon = clientHelper.Install(n.Get(flow_input.src));
 		appCon.Start(Time(0));
@@ -362,7 +362,7 @@ int main(int argc, char *argv[])
 			conf >> key;
 
 			//std::cout << conf.cur << "\n";
-
+			
 			if (key.compare("ENABLE_QCN") == 0)
 			{
 				uint32_t v;
@@ -663,17 +663,6 @@ int main(int argc, char *argv[])
 			}else if (key.compare("PINT_PROB") == 0){
 				conf >> pint_prob;
 				std::cout << "PINT_PROB\t\t\t" << pint_prob << '\n';
-			}else if (key.compare("PFC_INJECTION_NODE") == 0){
-				int n_k ;
-				conf >> n_k;
-				std::cout << "PFC_INJECTION_NODE\t\t";
-				for (int i = 0; i < n_k; i++){
-					int node;
-					conf >> node;
-					pfcin_nodes.insert(node);
-					std::cout << ' ' << node;
-				}
-				std::cout<<'\n';
 			}else if (key.compare("AGENT_NODE") == 0){
 				int n_k ;
 				conf >> n_k;
@@ -688,6 +677,10 @@ int main(int argc, char *argv[])
 			}else if (key.compare("AGENT_THRESHOLD") == 0){
 				conf >> agent_threshold;
 				std::cout << "AGENT_THRESHOLD\t\t\t" << agent_threshold << '\n';
+			}
+			else if (key.compare("EPOCH_TIME") == 0){
+				conf >> epoch_time;
+				std::cout << "EPOCH_TIME\t\t\t" << epoch_time << '\n';
 			}else if (key.compare("NO_CC_NODE") == 0){
 				int n_k ;
 				conf >> n_k;
@@ -728,8 +721,7 @@ int main(int argc, char *argv[])
 	else if (cc_mode == 10) // hpcc-pint
 		IntHeader::mode = IntHeader::PINT;
 	else // others, no extra header
-		// IntHeader::mode = IntHeader::NONE;
-		IntHeader::mode = IntHeader::TS;//RDMA NPA
+		IntHeader::mode = IntHeader::NONE;
 
 	// Set Pint
 	if (cc_mode == 10){
@@ -748,7 +740,7 @@ int main(int argc, char *argv[])
 	flowf >> flow_num;
 	tracef >> trace_num;
 
-
+	
 	//n.Create(node_num);
 	std::vector<uint32_t> node_type(node_num, 0);
 	for (uint32_t i = 0; i < switch_num; i++)
@@ -872,7 +864,7 @@ int main(int argc, char *argv[])
 	for (uint32_t i = 0; i < node_num; i++){
 		if (n.Get(i)->GetNodeType() == 1){ // is switch
 			Ptr<SwitchNode> sw = DynamicCast<SwitchNode>(n.Get(i));
-			uint32_t shift = 3; // by default 1/8
+			uint32_t shift = 1; // by default 1/8
 			for (uint32_t j = 1; j < sw->GetNDevices(); j++){
 				Ptr<QbbNetDevice> dev = DynamicCast<QbbNetDevice>(sw->GetDevice(j));
 				// set ecn
@@ -889,7 +881,6 @@ int main(int argc, char *argv[])
 				// set pfc alpha, proportional to link bw
 				sw->m_mmu->pfc_a_shift[j] = shift;
 				while (rate > nic_rate && sw->m_mmu->pfc_a_shift[j] > 0){
-					sw->m_mmu->pfc_a_shift[j]--;
 					rate /= 2;
 				}
 			}
@@ -897,17 +888,20 @@ int main(int argc, char *argv[])
 			sw->m_mmu->ConfigBufferSize(buffer_size * 1024);
 			sw->m_mmu->node_id = sw->GetId();
 
-			//RDMA NPA detect temp
+			//RDMA NPA detect
 			std::string telemetry_path = "/telemetry_" + std::to_string(i) + ".txt";
 			telemetry_path = dir + telemetry_path;
 			sw->fp_telemetry = fopen(telemetry_path.c_str(), "w");
-			std::string queue_path = "/queue_" + std::to_string(i) + ".txt";
-			queue_path = dir + queue_path;
-			sw->fp_queue = fopen(queue_path.c_str(), "w");
+			if (ack_high_prio)
+				sw->SetAttribute("AckHighPrio", UintegerValue(1));
+			else
+				sw->SetAttribute("AckHighPrio", UintegerValue(0));
+			if (epoch_time > 0)
+				sw->epochTime = epoch_time;
 		}
 	}
 
-	#if ENABLE_QP
+#if ENABLE_QP
 	FILE *fct_output = fopen(fct_output_file.c_str(), "w");
 	//
 	// install RDMA driver
@@ -946,10 +940,6 @@ int main(int argc, char *argv[])
 				rdmaHw->m_agent_flag = true;
 			else
 				rdmaHw->m_agent_flag = false;
-			if(pfcin_nodes.find(i) != pfcin_nodes.end())
-				rdmaHw->m_pfc_injection_flag = true;
-			else
-				rdmaHw->m_pfc_injection_flag = false;
 			if(no_cc_nodes.find(i) != no_cc_nodes.end())
 				rdmaHw->SetAttribute("CcMode", UintegerValue(0));
 			// create and install RdmaDriver
@@ -963,7 +953,7 @@ int main(int argc, char *argv[])
 			rdma->TraceConnectWithoutContext("QpComplete", MakeBoundCallback (qp_finish, fct_output));
 		}
 	}
-	#endif
+#endif
 
 	// set ACK priority on hosts
 	if (ack_high_prio)
@@ -989,7 +979,7 @@ int main(int argc, char *argv[])
 			uint64_t txDelay = pairTxDelay[n.Get(i)][n.Get(j)];
 			uint64_t rtt = delay * 2 + txDelay;
 			uint64_t bw = pairBw[i][j];
-			uint64_t bdp = rtt * bw / 1000000000/8; 
+			uint64_t bdp = rtt * bw / 1000000000/8;
 			pairBdp[n.Get(i)][n.Get(j)] = bdp;
 			pairRtt[i][j] = rtt;
 			if (bdp > maxBdp)
@@ -1092,5 +1082,5 @@ int main(int argc, char *argv[])
 
 	endt = clock();
 	std::cout << (double)(endt - begint) / CLOCKS_PER_SEC << "\n";
-
+	
 }

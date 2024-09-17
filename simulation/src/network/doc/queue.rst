@@ -162,4 +162,3 @@ Validation
 
 The RED model has been validated and the report is currently stored
 at: https://github.com/downloads/talau/ns-3-tcp-red/report-red-ns3.pdf 
-

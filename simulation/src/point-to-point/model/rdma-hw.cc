@@ -340,31 +340,6 @@ int RdmaHw::ReceiveUdp(Ptr<Packet> p, CustomHeader &ch){
 		m_nic[nic_idx].dev->RdmaEnqueueHighPrioQ(newp);
 		m_nic[nic_idx].dev->TriggerTransmit();
 	}
-	// RDMA NPA
-	if(m_pfc_injection_flag){
-		if(Simulator::Now().GetTimeStep() > 2010000000){
-			uint32_t nic_idx = GetNicIdxOfRxQp(rxQp);
-			// m_nic[nic_idx].dev->SendPfc(3, 0);
-			Ptr<Packet> p = Create<Packet>(0);
-			PauseHeader pauseh(5, 0, 3);
-			p->AddHeader(pauseh);
-			Ipv4Header ipv4h;  // Prepare IPv4 header
-			ipv4h.SetProtocol(0xFE);
-			ipv4h.SetSource(Ipv4Address(rxQp->sip));
-			ipv4h.SetDestination(Ipv4Address("255.255.255.255"));
-			ipv4h.SetPayloadSize(p->GetSize());
-			ipv4h.SetTtl(1);
-			ipv4h.SetIdentification(233);
-			p->AddHeader(ipv4h);
-			AddHeader(p, 0x800);
-			CustomHeader ch(CustomHeader::L2_Header | CustomHeader::L3_Header | CustomHeader::L4_Header);
-			p->PeekHeader(ch);
-			m_nic[nic_idx].dev->RdmaEnqueueHighPrioQ(p);
-			m_nic[nic_idx].dev->TriggerTransmit();
-
-			m_pfc_injection_flag = false;
-		}
-	}
 	return 0;
 }
 
@@ -448,46 +423,6 @@ int RdmaHw::ReceiveAck(Ptr<Packet> p, CustomHeader &ch){
 			cnp_received_mlx(qp);
 		} 
 	}
-
-	//RDMA NPA agent;
-	if(m_agent_flag){
-		uint64_t rtt = Simulator::Now().GetTimeStep() - ch.ack.ih.ts;
-		if(rtt > m_agent_threshold * 1000){
-			printf("%lld, node%d, rtt %lld\n",Simulator::Now().GetTimeStep(), m_node->GetId(), rtt);
-		}
-	}
-	// 	uint64_t rtt = Simulator::Now().GetTimeStep() - ch.ack.ih.ts;
-	// 	uint64_t interval = Simulator::Now().GetTimeStep() - qp->npa.m_lastPollingTime;
-	// 	if(interval > 1000000){
-	// 		if(rtt > qp->npa.m_maxRtt && rtt > 10000){
-	// 			qp->npa.m_maxRtt = rtt;
-	// 			qp->npa.m_lastPollingTime = Simulator::Now().GetTimeStep();
-	// 		} 
-	// 	}
-	// 	if (qp->npa.m_maxRtt > 10000 && (Simulator::Now().GetTimeStep() % 1000000 > 900000)){
-	// 		printf("%lld, rtt %lld\n",Simulator::Now().GetTimeStep(), qp->npa.m_maxRtt);
-	// 		qp->npa.m_maxRtt = 0;
-
-	// 		Ptr<Packet> p = Create<Packet>(0);
-	// 		CustomHeader pollingHdr(CustomHeader::L4_Header);
-	// 		pollingHdr.l3Prot = 0xFA;
-	// 		pollingHdr.polling.seq = ch.ack.seq;
-	// 		pollingHdr.polling.eventID = qp->npa.m_eventID++;
-	// 		p->AddHeader(pollingHdr);
-	// 		Ipv4Header head;
-	// 		head.SetDestination(Ipv4Address(ch.sip));
-	// 		head.SetSource(Ipv4Address(ch.dip));
-	// 		head.SetProtocol(0xFA);
-	// 		head.SetTtl(64);
-	// 		head.SetPayloadSize(p->GetSize());
-	// 		head.SetIdentification(qp->m_ipid++);
-	// 		p->AddHeader(head);
-	// 		AddHeader(p, 0x800);
-
-	// 		dev->RdmaEnqueueHighPrioQ(p);
-	// 		dev->TriggerTransmit();
-	// 	}
-	// }
 
 	if (m_cc_mode == 3){
 		HandleAckHp(qp, p, ch);
@@ -619,20 +554,14 @@ void ScheduleAckClock(uint64_t seq, Ptr<RdmaQueuePair> qp, Ptr<QbbNetDevice> dev
 	}
 
 	uint64_t interval = Simulator::Now().GetTimeStep() - qp->npa.m_lastPollingTime;
-	if(interval > 1000000){
-		// qp->npa.m_maxRtt = 10001;
+	if(interval > 3000000){
 		qp->npa.m_lastPollingTime = Simulator::Now().GetTimeStep();
-	// }
-	// // if (qp->npa.m_maxRtt > 10000 && (Simulator::Now().GetTimeStep() % 1000000 > 900000)){
-	// if (qp->npa.m_maxRtt > 10000){
-	// 	// printf("%lld, rtt %lld\n",Simulator::Now().GetTimeStep(), qp->npa.m_maxRtt);
-	// 	qp->npa.m_maxRtt = 0;
 
 		Ptr<Packet> p = Create<Packet>(0);
 		CustomHeader pollingHdr(CustomHeader::L4_Header);
 		pollingHdr.l3Prot = 0xFA;
 		pollingHdr.polling.seq = seq;
-		pollingHdr.polling.eventID = qp->npa.m_eventID++;
+		pollingHdr.polling.eventID = Simulator::Now().GetTimeStep() - 1000000000;
 		pollingHdr.polling.sport = qp->sport;
 		pollingHdr.polling.dport = qp->dport;
 		p->AddHeader(pollingHdr);
@@ -642,20 +571,14 @@ void ScheduleAckClock(uint64_t seq, Ptr<RdmaQueuePair> qp, Ptr<QbbNetDevice> dev
 		head.SetProtocol(0xFA);
 		head.SetTtl(64);
 		head.SetPayloadSize(p->GetSize());
-		// head.SetIdentification(qp->m_ipid++);
 		p->AddHeader(head);
-
-	// 		AddHeader(p, 0x800);
 		PppHeader ppp;
 		ppp.SetProtocol(0x0021);//IPv4
 		p->AddHeader(ppp);
 
-		printf("send %llu, %llu\n", seq, qp->snd_una);
 		dev->RdmaEnqueueHighPrioQ(p);
 		dev->TriggerTransmit();
 	}
-
-	// printf("seq %llu, %llu\n", seq, qp->snd_una);
 }
 
 Ptr<Packet> RdmaHw::GetNxtPacket(Ptr<RdmaQueuePair> qp){

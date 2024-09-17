@@ -26,25 +26,15 @@ class SwitchNode : public Node{
 	uint64_t m_lastPktTs[pCnt]; // ns
 	double m_u[pCnt];
 
-	// NetSight
-	uint32_t m_totalPktNum;
-
 	// RDMA NPA
 	static const uint32_t flowHashSeed = 0x233;	// Seed for flow hash
 	static const uint32_t flowEntryNum = (1 << 12);	// Number of flowTelemetryData entries
-	// static const uint32_t epochTime = 1000000;	// 
 	static const uint32_t epochNum = 2;	//
-	static const uint32_t egressThreshold = 64 * 1024;	// signal threshold??
-	// static const uint32_t rateThreshold = 1024 * 1024 * 1024 * epochTime / 1000000000 / 8;	// rate threshold??	1Gbps
-	static const uint32_t rateThreshold = 10000;
-	// static const uint32_t pausedPacketThreshold = 10;	// pfc paused packet threshold
 	static const uint32_t portToPortSlot = 5;	// port to port bytes slot
 	uint64_t m_lastSignalEpoch;	// last signal time
 	uint32_t m_slotIdx;	// current epoch index
 	uint64_t m_lastPollingEpoch[pCnt];	// last polling epoch
-
-	uint32_t m_lastEventID;	// last event ID
-
+	uint32_t m_lastEventID[pCnt];	// last event ID
 	struct FiveTuple{
 		uint32_t srcIp;
 		uint32_t dstIp;
@@ -80,7 +70,6 @@ class SwitchNode : public Node{
 	FlowTelemetryData m_flowTelemetryData[pCnt][epochNum][flowEntryNum]; // flow telemetry data
 	PortTelemetryData m_portTelemetryData[epochNum][pCnt]; // port telemetry data
 	uint32_t m_portToPortBytes[pCnt][pCnt]; // bytes from port to port
-
 	uint32_t m_portToPortBytesSlot[pCnt][pCnt][portToPortSlot]; // port to port bytes slot
 
 protected:
@@ -99,7 +88,6 @@ private:
 	// RDMA NPA
 	static uint32_t FiveTupleHash(const FiveTuple &fiveTuple);
 	uint32_t GetEpochIdx();
-	void CheckAndSendSignal(uint32_t outDev, uint32_t qIndex);
 	void OutputTelemetry(uint32_t port, uint32_t inport, bool isSignal);
 
 public:
@@ -119,13 +107,7 @@ public:
 
 	// for RDMA NPA detect
 	FILE *fp_telemetry = NULL;
-	FILE *fp_queue = NULL;
-	// FILE *fp_ingress = NULL;
-	// FILE *fp_egress = NULL;
 	uint32_t epochTime = 1000000;
-
-	int64_t telemetry_time[20];
-	int telemetry_idx = 0;
 };
 
 } /* namespace ns3 */

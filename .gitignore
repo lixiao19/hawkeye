@@ -7,16 +7,5 @@ build/
 *.pcap
 *.json
 
-
-data/*
-run_test.sh
-!config.txt
-!config_tp.txt
-!flow.txt
-!simuflow.txt
-!topology.txt
-!trace.txt
-
-
 analysis/trace_reader
 simulation/.lock-waf_linux2_build
