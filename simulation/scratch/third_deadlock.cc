@@ -226,6 +226,101 @@ void monitor_buffer(FILE* qlen_output, NodeContainer *n){
 		Simulator::Schedule(NanoSeconds(qlen_mon_interval), &monitor_buffer, qlen_output, n);
 }
 
+// loop NPA: set route 
+void CalculateRouteAll(){
+	Ptr<Node> node0 = n.Get(0);
+	Ptr<Node> node1 = n.Get(1);
+	Ptr<Node> node2 = n.Get(2);
+	Ptr<Node> node3 = n.Get(3);
+	Ptr<Node> node4 = n.Get(4);
+	Ptr<Node> node5 = n.Get(5);
+	Ptr<Node> node6 = n.Get(6);
+	Ptr<Node> node7 = n.Get(7);
+	Ptr<Node> node8 = n.Get(8);
+	Ptr<Node> node9 = n.Get(9);
+	Ptr<Node> node10 = n.Get(10);
+	Ptr<Node> node11 = n.Get(11);
+	Ptr<Node> node12 = n.Get(12);
+	Ptr<Node> node13 = n.Get(13);
+	Ptr<Node> node14 = n.Get(14);
+	Ptr<Node> node15 = n.Get(15);
+	Ptr<Node> node16 = n.Get(16);
+	Ptr<Node> node17 = n.Get(17);
+	Ptr<Node> node18 = n.Get(18);
+	Ptr<Node> node19 = n.Get(19);
+
+	// flow 1: 4 -> 0 -> 1 -> 3 -> 7
+	nextHop[node4][node7].push_back(node0);
+	nextHop[node0][node7].push_back(node1);
+	nextHop[node1][node7].push_back(node3);
+	nextHop[node3][node7].push_back(node7);
+	// back path: 7 -> 3 -> 1 -> 0 -> 4
+	nextHop[node7][node4].push_back(node3);
+	nextHop[node3][node4].push_back(node1);
+	nextHop[node1][node4].push_back(node0);
+	nextHop[node0][node4].push_back(node4);
+
+	//flow 2: 11 -> 3 -> 2 -> 0 -> 8
+	nextHop[node11][node8].push_back(node3);
+	nextHop[node3][node8].push_back(node2);
+	nextHop[node2][node8].push_back(node0);
+	nextHop[node0][node8].push_back(node8);
+	// back path: 8 -> 0 -> 2 -> 3 -> 11
+	nextHop[node8][node11].push_back(node0);
+	nextHop[node0][node11].push_back(node2);
+	nextHop[node2][node11].push_back(node3);
+	nextHop[node3][node11].push_back(node11);
+
+	//flow 3: 6 -> 2 -> 0 -> 1 -> 5
+	nextHop[node6][node5].push_back(node2);
+	nextHop[node2][node5].push_back(node0);
+	nextHop[node0][node5].push_back(node1);
+	nextHop[node1][node5].push_back(node5);
+	// back path: 5 -> 1 -> 0 -> 2 -> 6
+	nextHop[node5][node6].push_back(node1);
+	nextHop[node1][node6].push_back(node0);
+	nextHop[node0][node6].push_back(node2);
+	nextHop[node2][node6].push_back(node6);
+
+	//flow 4: 9 -> 1 -> 3 -> 2 -> 10
+	nextHop[node9][node10].push_back(node1);
+	nextHop[node1][node10].push_back(node3);
+	nextHop[node3][node10].push_back(node2);
+	nextHop[node2][node10].push_back(node10);
+	// back path: 10 -> 2 -> 3 -> 1 -> 9
+	nextHop[node10][node9].push_back(node2);
+	nextHop[node2][node9].push_back(node3);
+	nextHop[node3][node9].push_back(node1);
+	nextHop[node1][node9].push_back(node9);
+
+	// flow 5-8 12 -> 16 , 13 -> 17, 14 -> 18, 15 -> 19
+	nextHop[node12][node16].push_back(node1);
+	nextHop[node1][node16].push_back(node3);
+	nextHop[node3][node16].push_back(node16);
+	nextHop[node16][node12].push_back(node3);
+	nextHop[node3][node12].push_back(node1);
+	nextHop[node1][node12].push_back(node12);
+	nextHop[node13][node17].push_back(node1);
+	nextHop[node1][node17].push_back(node3);
+	nextHop[node3][node17].push_back(node17);
+	nextHop[node17][node13].push_back(node3);
+	nextHop[node3][node13].push_back(node1);
+	nextHop[node1][node13].push_back(node13);
+	nextHop[node14][node18].push_back(node1);
+	nextHop[node1][node18].push_back(node3);
+	nextHop[node3][node18].push_back(node18);
+	nextHop[node18][node14].push_back(node3);
+	nextHop[node3][node14].push_back(node1);
+	nextHop[node1][node14].push_back(node14);
+	nextHop[node15][node19].push_back(node1);
+	nextHop[node1][node19].push_back(node3);
+	nextHop[node3][node19].push_back(node19);
+	nextHop[node19][node15].push_back(node3);
+	nextHop[node3][node15].push_back(node1);
+	nextHop[node1][node15].push_back(node15);
+
+}
+
 void CalculateRoute(Ptr<Node> host){
 	// queue for the BFS.
 	vector<Ptr<Node> > q;
@@ -261,7 +356,8 @@ void CalculateRoute(Ptr<Node> host){
 			}
 			// if 'now' is on the shortest path from 'next' to 'host'.
 			if (d + 1 == dis[next]){
-				nextHop[next][host].push_back(now);
+				//loop NPA: Disable BFS route
+				// nextHop[next][host].push_back(now);
 			}
 		}
 	}
@@ -282,20 +378,6 @@ void CalculateRoutes(NodeContainer &n){
 }
 
 void SetRoutingEntries(){
-	// RDMA NPA: create a loop
-	for(int i = 64; i < 70; i++){
-		nextHop[n.Get(144)][n.Get(i)].clear();
-		nextHop[n.Get(144)][n.Get(i)].push_back(n.Get(138));
-		nextHop[n.Get(138)][n.Get(i)].clear();
-		nextHop[n.Get(138)][n.Get(i)].push_back(n.Get(145));
-	}
-	for(int i = 96; i < 102; i++){
-		nextHop[n.Get(145)][n.Get(i)].clear();
-		nextHop[n.Get(145)][n.Get(i)].push_back(n.Get(136));
-		nextHop[n.Get(136)][n.Get(i)].clear();
-		nextHop[n.Get(136)][n.Get(i)].push_back(n.Get(144));
-	}
-
 	// For each node.
 	for (auto i = nextHop.begin(); i != nextHop.end(); i++){
 		Ptr<Node> node = i->first;
@@ -677,7 +759,7 @@ int main(int argc, char *argv[])
 			}else if (key.compare("PINT_PROB") == 0){
 				conf >> pint_prob;
 				std::cout << "PINT_PROB\t\t\t" << pint_prob << '\n';
-			}else if (key.compare("AGENT_NODE") == 0){
+						}else if (key.compare("AGENT_NODE") == 0){
 				int n_k ;
 				conf >> n_k;
 				std::cout << "AGENT_NODE\t\t\t";
@@ -691,7 +773,8 @@ int main(int argc, char *argv[])
 			}else if (key.compare("AGENT_THRESHOLD") == 0){
 				conf >> agent_threshold;
 				std::cout << "AGENT_THRESHOLD\t\t\t" << agent_threshold << '\n';
-			}else if (key.compare("EPOCH_TIME") == 0){
+}
+			else if (key.compare("EPOCH_TIME") == 0){
 				conf >> epoch_time;
 				std::cout << "EPOCH_TIME\t\t\t" << epoch_time << '\n';
 			}else if (key.compare("NO_CC_NODE") == 0){
@@ -735,7 +818,7 @@ int main(int argc, char *argv[])
 		IntHeader::mode = IntHeader::PINT;
 	else // others, no extra header
 		IntHeader::mode = IntHeader::NONE;
-
+		
 	// Set Pint
 	if (cc_mode == 10){
 		Pint::set_log_base(pint_log_base);
@@ -877,7 +960,7 @@ int main(int argc, char *argv[])
 	for (uint32_t i = 0; i < node_num; i++){
 		if (n.Get(i)->GetNodeType() == 1){ // is switch
 			Ptr<SwitchNode> sw = DynamicCast<SwitchNode>(n.Get(i));
-			uint32_t shift = 1; // by default 1/8
+			uint32_t shift = 3; // by default 1/8
 			for (uint32_t j = 1; j < sw->GetNDevices(); j++){
 				Ptr<QbbNetDevice> dev = DynamicCast<QbbNetDevice>(sw->GetDevice(j));
 				// set ecn
@@ -894,23 +977,23 @@ int main(int argc, char *argv[])
 				// set pfc alpha, proportional to link bw
 				sw->m_mmu->pfc_a_shift[j] = shift;
 				while (rate > nic_rate && sw->m_mmu->pfc_a_shift[j] > 0){
+					sw->m_mmu->pfc_a_shift[j]--;
 					rate /= 2;
 				}
 			}
 			sw->m_mmu->ConfigNPort(sw->GetNDevices()-1);
-			int add_device = 16 > sw->GetNDevices() ? 8 : 0;
-			sw->m_mmu->ConfigBufferSize(buffer_size * 1024 - add_device * 100 * 2000 / 8 * 3);
+			sw->m_mmu->ConfigBufferSize(buffer_size * 1024);
 			sw->m_mmu->node_id = sw->GetId();
 
-			//RDMA NPA detect temp
+			//RDMA NPA detect
 			std::string telemetry_path = "/telemetry_" + std::to_string(i) + ".txt";
 			telemetry_path = dir + telemetry_path;
 			sw->fp_telemetry = fopen(telemetry_path.c_str(), "w");
-			if(ack_high_prio)
+			if (ack_high_prio)
 				sw->SetAttribute("AckHighPrio", UintegerValue(1));
 			else
 				sw->SetAttribute("AckHighPrio", UintegerValue(0));
-			if(epoch_time > 0)
+			if (epoch_time > 0)
 				sw->epochTime = epoch_time;
 		}
 	}
@@ -954,7 +1037,7 @@ int main(int argc, char *argv[])
 				rdmaHw->m_agent_flag = true;
 			else
 				rdmaHw->m_agent_flag = false;
-			if(no_cc_nodes.find(i) != no_cc_nodes.end())
+						if(no_cc_nodes.find(i) != no_cc_nodes.end())
 				rdmaHw->SetAttribute("CcMode", UintegerValue(0));
 			// create and install RdmaDriver
 			Ptr<RdmaDriver> rdma = CreateObject<RdmaDriver>();
@@ -977,6 +1060,7 @@ int main(int argc, char *argv[])
 
 	// setup routing
 	CalculateRoutes(n);
+	CalculateRouteAll();
 	SetRoutingEntries();
 
 	//

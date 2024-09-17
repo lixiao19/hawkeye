@@ -81,7 +81,7 @@ public:
 	}hpccPint;
 	struct{
 		uint64_t m_lastPollingTime;
-	}rdmaNpa;
+	}npa;
 
 	/***********
 	 * methods

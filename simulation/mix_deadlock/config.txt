@@ -3,7 +3,7 @@ USE_DYNAMIC_PFC_THRESHOLD 0
 
 PACKET_PAYLOAD_SIZE 1400
 
-DIR mix_loop
+DIR mix_loop/data
 TOPOLOGY_FILE mix_loop/topology.txt
 FLOW_FILE mix_loop/flow.txt
 TRACE_FILE mix_loop/trace.txt
