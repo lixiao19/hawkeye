@@ -3,13 +3,13 @@ USE_DYNAMIC_PFC_THRESHOLD 0
 
 PACKET_PAYLOAD_SIZE 1400
 
-DIR mix_loop/data
-TOPOLOGY_FILE mix_loop/topology.txt
-FLOW_FILE mix_loop/flow.txt
-TRACE_FILE mix_loop/trace.txt
-TRACE_OUTPUT_FILE mix_loop/mix.tr
-FCT_OUTPUT_FILE mix_loop/fct.txt
-PFC_OUTPUT_FILE mix_loop/pfc.txt
+DIR mix_deadlock/data
+TOPOLOGY_FILE mix_deadlock/topology.txt
+FLOW_FILE mix_deadlock/flow.txt
+TRACE_FILE mix_deadlock/trace.txt
+TRACE_OUTPUT_FILE mix_deadlock/mix.tr
+FCT_OUTPUT_FILE mix_deadlock/fct.txt
+PFC_OUTPUT_FILE mix_deadlock/pfc.txt
 
 SIMULATOR_STOP_TIME 2.005
 
@@ -55,7 +55,7 @@ KMIN_MAP 5 25000000000 100 50000000000 200 100000000000 40  200000000000 80  400
 PMAX_MAP 5 25000000000 0.2 50000000000 0.2 100000000000 0.2  200000000000 0.2  200000000000 0.2
 //BUFFER_SIZE 768
 BUFFER_SIZE 1000
-QLEN_MON_FILE mix_loop/qlen.txt
+QLEN_MON_FILE mix_deadlock/qlen.txt
 QLEN_MON_START 2000000000
 QLEN_MON_END 2050000000
 
